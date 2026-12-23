@@ -537,6 +537,8 @@ def _date_parts(v):
             mo = MONTHS.get(w) or (MONTHS.get(w[:3]) if len(w) >= 3 else None)
             if mo:
                 break
+        if mo and len(nums) == 1 and (len(nums[0]) == 4 or (len(nums[0]) == 2 and int(nums[0]) > 31)):
+            return ("ym", int(nums[0]), mo)          # "Jan-2025", "Mac 2026": a month, read as its month-end
         if not mo or len(nums) != 2:
             return None
         a, b = nums
@@ -544,6 +546,9 @@ def _date_parts(v):
             return ("ymd", int(a), mo, int(b))
         y, d = (int(b), int(a)) if len(b) in (2, 4) and int(a) <= 31 and (len(b) == 4 or int(b) > 31 or toks.index(a) < toks.index(b)) else (int(a), int(b))
         return ("ymd", y, mo, d)
+    if len(nums) == 2 and re.fullmatch(r"\d{4}[-/.]\d{1,2}|\d{1,2}[-/.]\d{4}", v):
+        y, m = (int(nums[0]), int(nums[1])) if len(nums[0]) == 4 else (int(nums[1]), int(nums[0]))
+        return ("ym", y, m) if 1 <= m <= 12 and 1900 <= y <= 2100 else None   # "2025-01", "01/2025"
     if len(nums) != 3:
         return None
     a, b, c = nums
@@ -599,7 +604,10 @@ def parse_dates(series, order="auto"):
     for u, p in parts.items():
         if p is None:
             conv[u] = pd.NaT; continue
-        if p[0] == "xl":
+        if p[0] == "ym":
+            st = _mk(p[1], p[2], 1)
+            conv[u] = st + pd.offsets.MonthEnd(0) if pd.notna(st) else pd.NaT; k = "month only"
+        elif p[0] == "xl":
             conv[u] = (pd.Timestamp("1899-12-30") + pd.Timedelta(days=p[1])).normalize(); k = "excel-serial"
         elif p[0] == "ymd":
             conv[u] = _mk(p[1], p[2], p[3]); k = "Y-M-D" if re.match(r"\d{4}", u) else "month-name" if re.search(r"[a-z]", u) else "YYYYMMDD"
