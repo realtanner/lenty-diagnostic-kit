@@ -3,47 +3,54 @@
   "ID": {
     "country": {
       "en": "Indonesia",
-      "zh": "印尼"
+      "zh": "印尼",
+      "id": "Indonesia"
     },
     "as_of": "2026-10",
     "source": {
       "en": "OJK monthly releases (data through October 2026)",
-      "zh": "OJK 月度发布（数据截至 2026 年 10 月）"
+      "zh": "OJK 月度发布（数据截至 2026 年 10 月）",
+      "id": "rilis bulanan OJK (data sampai Oktober 2026)"
     },
     "headline": {
       "metric": "TWP90",
       "value": 5.93,
       "label": {
         "en": "P2P lending (pindar) TWP90, Oct 2026",
-        "zh": "P2P（pindar）TWP90，2026 年 10 月"
+        "zh": "P2P（pindar）TWP90，2026 年 10 月",
+        "id": "TWP90 P2P lending (pindar), Okt 2026"
       }
     },
     "flag_line": {
       "value": 5.0,
       "label": {
         "en": "5% TWP90 level OJK uses to flag platforms",
-        "zh": "OJK 用来点名平台的 TWP90 5% 线"
+        "zh": "OJK 用来点名平台的 TWP90 5% 线",
+        "id": "batas TWP90 5% yang dipakai OJK untuk menandai platform"
       }
     },
     "refs": [
       {
         "label": {
           "en": "P2P TWP90, Oct 2025",
-          "zh": "P2P TWP90，2025 年 10 月"
+          "zh": "P2P TWP90，2025 年 10 月",
+          "id": "TWP90 P2P, Okt 2025"
         },
         "value": 2.76
       },
       {
         "label": {
           "en": "Multifinance gross NPF, Oct 2026",
-          "zh": "多融资公司 NPF，2026 年 10 月"
+          "zh": "多融资公司 NPF，2026 年 10 月",
+          "id": "NPF bruto perusahaan pembiayaan (multifinance), Okt 2026"
         },
         "value": 2.94
       },
       {
         "label": {
           "en": "BNPL at multifinance, gross NPF, Oct 2026",
-          "zh": "多融资 BNPL NPF，2026 年 10 月"
+          "zh": "多融资 BNPL NPF，2026 年 10 月",
+          "id": "NPF bruto BNPL di perusahaan pembiayaan, Okt 2026"
         },
         "value": 3.23
       }
@@ -52,22 +59,26 @@
       "value": 14.25,
       "label": {
         "en": "P2P outstanding, year-on-year growth, Oct 2026",
-        "zh": "P2P 在贷余额同比增速，2026 年 10 月"
+        "zh": "P2P 在贷余额同比增速，2026 年 10 月",
+        "id": "Pertumbuhan outstanding P2P secara tahunan, Okt 2026"
       }
     },
     "context": {
       "en": "18 of about 94 licensed P2P platforms were above the 5% line in October 2026, so the spread between good and weak books is wide.",
-      "zh": "2026 年 10 月约 94 家持牌 P2P 平台中有 18 家超过 5% 线，好坏平台差距很大。"
+      "zh": "2026 年 10 月约 94 家持牌 P2P 平台中有 18 家超过 5% 线，好坏平台差距很大。",
+      "id": "Pada Oktober 2026, 18 dari sekitar 94 platform P2P berizin berada di atas batas 5%, jadi jarak antara portofolio yang baik dan yang lemah cukup lebar."
     },
     "metric_note": {
       "en": "TWP90 = share of outstanding balance more than 90 days past due, excluding written-off loans. Your figure below is calculated the same way.",
-      "zh": "TWP90 = 逾期超过 90 天的在贷余额 / 全部在贷余额，不含已核销。下面你方的数按同一口径算。"
+      "zh": "TWP90 = 逾期超过 90 天的在贷余额 / 全部在贷余额，不含已核销。下面你方的数按同一口径算。",
+      "id": "TWP90 (tingkat wanprestasi 90 hari) = porsi saldo outstanding yang terlambat lebih dari 90 hari, tidak termasuk pinjaman yang dihapus buku. Angka Anda di bawah dihitung dengan cara yang sama."
     }
   },
   "PH": {
     "country": {
       "en": "the Philippines",
-      "zh": "菲律宾"
+      "zh": "菲律宾",
+      "id": "Filipina"
     },
     "as_of": "2026-10",
     "source": {
@@ -132,7 +143,8 @@
   "MY": {
     "country": {
       "en": "Malaysia",
-      "zh": "马来西亚"
+      "zh": "马来西亚",
+      "id": "Malaysia"
     },
     "as_of": "2026-10",
     "source": {

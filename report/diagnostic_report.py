@@ -2,7 +2,7 @@
 """Lenty portfolio diagnostic: client report generator (v0.2, 2026-12-22, internal tool).
 
 Turns a lender's mapped data (the output folder of ../lenty_onboard.py) into the client-facing
-diagnostic report: Markdown + PDF, English or Chinese, plus internal analyst notes.
+diagnostic report: Markdown + PDF, in English, Chinese or Indonesian (--lang id), plus internal analyst notes.
 
 Usage
   # one step: map the raw files and build the report
@@ -32,6 +32,7 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 ONBOARD = HERE.parent / "lenty_onboard.py"
+KOL_SCHEMES = ("multifinance", "p2p")   # lender types with their own Kol day bands in template/kol_mapping.csv
 BUCKETS = ["balance_current", "balance_dpd_1_30", "balance_dpd_31_60", "balance_dpd_61_90",
            "balance_dpd_91_120", "balance_dpd_121_150", "balance_dpd_151_180", "balance_dpd_180_plus"]
 D30, D90 = BUCKETS[2:], BUCKETS[4:]
@@ -45,7 +46,7 @@ S = {
   "cover_scope": "Data: {loans} loans, {amount} originated{cur}, {first} to {last}; performance observed through {obs}.",
   "cover_privacy": "Only aggregated results appear in this report. Cells with fewer than {n} loans are not shown.",
   "h_exec": "1. Executive summary",
-  "h_dq": "2. Data received and data quality",
+  "h_dq": "2. Data read and data quality",
   "h_aq": "3. Asset quality by vintage",
   "h_ew": "4. Early warning: first payment default and roll rates",
   "h_seg": "5. Segment hot spots",
@@ -65,7 +66,7 @@ S = {
   "hl_trend_small": "Recent and earlier vintages are not clearly different at the same age ({metric} at MOB{mob}: {new} vs {old}); with {loans} loans in the comparison, a gap this size is within normal chance variation.",
   "dq_path": "Data path",
   "path_ledger": "loan list + collections ledger (repayment schedule reconstructed)",
-  "dq_intro_ledger": "We received a loan list and a ledger of collections, but no repayment schedule. We mapped them to Lenty's standard tables, rebuilt an implied schedule (see below) and rebuilt month-end performance from it. {nmap} fields were recognised; personal data columns were dropped before any analysis.",
+  "dq_intro_ledger": "We read a loan list and a ledger of collections in your environment, but no repayment schedule. We mapped them to Lenty's standard tables, rebuilt an implied schedule (see below) and rebuilt month-end performance from it. {nmap} fields were recognised; personal data columns were dropped before any analysis.",
   "dq_ledger_note": "**How the repayment schedule was rebuilt.** Your data has no repayment schedule, so we assumed flat (equal) installments: each installment's principal is the loan amount divided by the number of installments, and its interest is the loan amount times the annual rate times the term in years, divided by the number of installments; installments fall due on the disbursement day of each following month (weekly products every 7 days; where your loan list gives a payment frequency such as semi-monthly, at that spacing). Collections pay the oldest installment's interest first, then its principal; a collection that covers all remaining principal counts as an early payoff. Every past-due figure in this report comes from this implied schedule. Where your real schedule differs (for example declining-balance interest, grace periods or rescheduled loans), days past due and balances will differ; we can rerun with your actual schedule.",
   "rec_hist_b_ledger": "This diagnostic rebuilt the repayment schedule from your collections under a flat-installment assumption. Your actual schedule (due dates and amounts per installment) would remove that assumption and make days past due exact.",
   "path_full": "full repayment history", "path_snapshots": "monthly loan status, no installment history", "path_status_only": "current loan status only",
@@ -91,6 +92,7 @@ S = {
   "hl_hot_cov": "{seglabel}: {mult} times the book's {metric} rate at MOB{mob} ({share90} of the {metric} balance on {share} of the amount), but its price covers it: net margin {net} vs {booknet} for the book.",
   "hl_ew2": "Early warning signals: FPD{k}+ averaged {fpd} over the last {nm} complete months ({fpdtrend}); C-M1 averaged {cm1} and {m12} of the 1-30 days past-due balance rolled on to 31-60 days.",
   "hl_young": " Most of the book is young, though, so this ratio flatters it (see section 6).",
+  "bm_coop_note": "There is no public monthly delinquency series for cooperatives (koperasi), so the closest public figure is used: multifinance companies, which also lend in monthly installments over one to three years. P2P platforms lend shorter and riskier, so their TWP90 is shown only as context.",
   "hl_bank_ref": " The reference is for banks; non-bank lenders serve riskier borrowers and usually run higher, so read it as the low end of the range.",
   "hl_too_small": "With {loans} loans, few monthly batches reach {n} loans, so the vintage, segment and early-warning findings are left out rather than reading chance variation as a pattern. Section 6 shows the figures for the whole book, and the findings fill in as the book grows.",
   "ew_pooled": "Last {nm} months, pooled",
@@ -101,9 +103,9 @@ S = {
   "hl_ew": "Early warning signals: FPD{k}+ averaged {fpd} over the last {nm} complete months ({fpdtrend}); on current roll rates, {flow} of each current balance reaches 90+ days within four months.",
   "trend_up": "rising", "trend_down": "falling", "trend_flat": "stable",
   # dq
-  "dq_intro_snapshots": "We received loan data and monthly loan status tables (no installment history), mapped them to Lenty's standard tables and built month-end performance from the monthly status. {nmap} fields were recognised; personal data columns were dropped before any analysis.",
-  "dq_intro_status_only": "We received loan data with each loan's current status (no history), mapped it to Lenty's standard tables and measured delinquency on that one status date. {nmap} fields were recognised; personal data columns were dropped before any analysis.",
-  "dq_intro": "We received a loan file and an installment repayment file, mapped them to Lenty's standard tables and rebuilt month-end performance from the repayment history. {nmap} fields were recognised; personal data columns were dropped before any analysis.",
+  "dq_intro_snapshots": "We read loan data and monthly loan status tables in your environment (no installment history), mapped them to Lenty's standard tables and built month-end performance from the monthly status. {nmap} fields were recognised; personal data columns were dropped before any analysis.",
+  "dq_intro_status_only": "We read loan data with each loan's current status in your environment (no history), mapped it to Lenty's standard tables and measured delinquency on that one status date. {nmap} fields were recognised; personal data columns were dropped before any analysis.",
+  "dq_intro": "We read a loan file and an installment repayment file in your environment, mapped them to Lenty's standard tables and rebuilt month-end performance from the repayment history. {nmap} fields were recognised; personal data columns were dropped before any analysis.",
   "dq_ready": "The data was complete enough to run every part of this report.",
   "dq_notready": "Some required data was missing. Parts of this report may be incomplete; see the points below.",
   "dq_t_item": "Item", "dq_t_val": "Value",
@@ -213,7 +215,7 @@ S = {
   "cover_scope": "数据：{loans} 笔贷款，放款 {amount}{cur}，放款月份 {first} 至 {last}；表现观察到 {obs}。",
   "cover_privacy": "报告只含聚合结果，少于 {n} 笔的格子不展示。",
   "h_exec": "1. 一页结论",
-  "h_dq": "2. 数据接收与数据质量",
+  "h_dq": "2. 数据读取与数据质量",
   "h_aq": "3. 资产质量（按放款批次）",
   "h_ew": "4. 早期预警：首期违约和迁徙率",
   "h_seg": "5. 客群热点",
@@ -232,7 +234,7 @@ S = {
   "hl_trend_small": "近期批次和早期批次在同一账龄上看不出明显差别（MOB{mob} {metric}：{new} 对 {old}）；参与比较的只有 {loans} 笔，这么大的差距在正常的随机波动范围内。",
   "dq_path": "数据路径",
   "path_ledger": "贷款清单 + 收款流水（还款计划为反推）",
-  "dq_intro_ledger": "我们收到贷款清单和收款流水，没有还款计划。映射到 Lenty 标准表后，先反推了还款计划（见下），再用它重建月末表现。共认出 {nmap} 个字段；个人信息列在分析前已丢弃。",
+  "dq_intro_ledger": "我们在你方环境里读取了贷款清单和收款流水，没有还款计划。映射到 Lenty 标准表后，先反推了还款计划（见下），再用它重建月末表现。共认出 {nmap} 个字段；个人信息列在分析前已丢弃。",
   "dq_ledger_note": "**还款计划是怎么反推的。** 你方数据里没有还款计划，我们按等额（flat）分期假设：每期本金 = 放款金额 ÷ 期数，每期利息 = 放款金额 × 年利率 × 期限（年）÷ 期数；应还日为放款日之后每月的同一天（按周的产品每 7 天；放款表写明还款频率的，例如半月一期，按那个间隔）。收款先冲最早一期的利息、再冲本金；一笔付清剩余本金的算提前结清。本报告里所有逾期数字都基于这个反推的计划；你方实际计划不同的地方（例如按剩余本金计息、宽限期、展期）逾期天数和余额会有偏差，拿到实际还款计划后可以重跑。",
   "rec_hist_b_ledger": "这次诊断是用收款流水按 flat 等额分期反推还款计划算的。提供实际还款计划（每期应还日和应还金额）就能去掉这个假设，逾期天数会更准。",
   "path_full": "完整还款记录", "path_snapshots": "每月贷款状态（没有逐期还款记录）", "path_status_only": "只有贷款当前状态",
@@ -258,6 +260,7 @@ S = {
   "hl_hot_cov": "{seglabel}的 MOB{mob} {metric}是全盘的 {mult} 倍（放款额占 {share}，{metric}余额占 {share90}），但定价覆盖了风险：净利差 {net}，全盘 {booknet}。",
   "hl_ew2": "早期信号：最近 {nm} 个完整月 FPD{k}+ 平均 {fpd}（{fpdtrend}）；C-M1 平均 {cm1}，逾期 1–30 天的余额有 {m12} 滚到 31–60 天。",
   "hl_young": "不过盘子大部分是新贷款，这个比例偏好看（见第 6 节）。",
+  "bm_coop_note": "合作社（koperasi）没有公开的月度逾期数据，这里用最接近的公开数字：多融资公司（同样是 1–3 年按月分期）。P2P 平台期限更短、风险更高，它的 TWP90 只作背景参考。",
   "hl_bank_ref": "这个参照是银行口径；非银行放贷机构的客群风险更高，比例通常也更高，可以把它当作下限来看。",
   "hl_too_small": "你方共 {loans} 笔贷款，能凑够 {n} 笔的月度批次很少，所以批次、客群和早期预警的结论先不下，免得把偶然波动当成规律。第 6 节有全盘数字，贷款量上来后这些结论会自动补上。",
   "ew_pooled": "最近 {nm} 个月合计",
@@ -267,9 +270,9 @@ S = {
   "hl_nohot": "没有特别突出的客群：笔数够的评级、期限、额度段，MOB{mob} {metric}都在全盘的 1.3 倍以内。",
   "hl_ew": "早期信号：最近 {nm} 个完整月 FPD{k}+ 平均 {fpd}（{fpdtrend}）；按当前迁徙率，正常余额中有 {flow} 会在四个月后进入 90+。",
   "trend_up": "在上升", "trend_down": "在下降", "trend_flat": "基本稳定",
-  "dq_intro_snapshots": "我们收到放款数据和每月贷款状态表（没有逐期还款记录），映射到 Lenty 标准表，并用每月状态建了月末表现。共认出 {nmap} 个字段；个人信息列在分析前已丢弃。",
-  "dq_intro_status_only": "我们收到放款数据和每笔贷款的当前状态（没有历史），映射到 Lenty 标准表，在这一个状态日上计算逾期。共认出 {nmap} 个字段；个人信息列在分析前已丢弃。",
-  "dq_intro": "我们收到放款表和分期还款表，映射到 Lenty 标准表，并用还款记录重建了月末表现。共认出 {nmap} 个字段；个人信息列在分析前已丢弃。",
+  "dq_intro_snapshots": "我们在你方环境里读取了放款数据和每月贷款状态表（没有逐期还款记录），映射到 Lenty 标准表，并用每月状态建了月末表现。共认出 {nmap} 个字段；个人信息列在分析前已丢弃。",
+  "dq_intro_status_only": "我们在你方环境里读取了放款数据和每笔贷款的当前状态（没有历史），映射到 Lenty 标准表，在这一个状态日上计算逾期。共认出 {nmap} 个字段；个人信息列在分析前已丢弃。",
+  "dq_intro": "我们在你方环境里读取了放款表和分期还款表，映射到 Lenty 标准表，并用还款记录重建了月末表现。共认出 {nmap} 个字段；个人信息列在分析前已丢弃。",
   "dq_ready": "数据足够完成本报告的全部内容。",
   "dq_notready": "缺少部分必需数据，报告有些部分可能不完整，见下面各条。",
   "dq_t_item": "项目", "dq_t_val": "数值",
@@ -365,6 +368,166 @@ S = {
    "**隐私：** 所有数字都是聚合结果；少于 {n} 笔的格子不展示。",
   ],
  },
+ "id": {
+  "title": "Laporan Diagnostik Portofolio",
+  "cover_for": "Disiapkan untuk {client}",
+  "cover_by": "Lenty AI · {date} · Rahasia",
+  "cover_scope": "Data: {loans} pinjaman, nominal pencairan {amount}{cur}, dicairkan {first} sampai {last}; kinerja diamati sampai {obs}.",
+  "cover_privacy": "Laporan ini hanya berisi hasil agregat. Sel dengan kurang dari {n} pinjaman tidak ditampilkan.",
+  "h_exec": "1. Ringkasan",
+  "h_dq": "2. Data yang dibaca dan kualitas data",
+  "h_aq": "3. Kualitas aset per vintage",
+  "h_ew": "4. Peringatan dini: gagal bayar cicilan pertama dan roll rate",
+  "h_seg": "5. Segmen yang perlu diperhatikan",
+  "h_bm": "6. Perbandingan dengan industri di {country}",
+  "h_rec": "7. Rekomendasi",
+  "h_next": "8. Yang ditambahkan oleh layanan tahap pertama",
+  "h_app": "Lampiran: definisi dan metode",
+  "exec_findings": "Temuan utama",
+  "exec_actions": "Langkah yang disarankan (rincian di bagian 7)",
+  "hl_bm_above": "Rasio 90+ Anda {own}, dibandingkan {bm} untuk {bmlabel}, jadi portofolio Anda berada di atas industri.",
+  "hl_bm_below": "Rasio 90+ Anda {own}, dibandingkan {bm} untuk {bmlabel}, jadi portofolio Anda berada di bawah industri.",
+  "hl_bm_near": "Rasio 90+ Anda {own}, mendekati {bm} untuk {bmlabel}.",
+  "hl_trend_worse": "Vintage terbaru berkinerja lebih buruk daripada vintage sebelumnya pada umur yang sama ({metric} pada MOB{mob}: {new} vs {old}).",
+  "hl_trend_better": "Vintage terbaru berkinerja lebih baik daripada vintage sebelumnya pada umur yang sama ({metric} pada MOB{mob}: {new} vs {old}).",
+  "hl_trend_flat": "Vintage terbaru berkinerja kurang lebih sama dengan vintage sebelumnya pada umur yang sama ({metric} pada MOB{mob}: {new} vs {old}).",
+  "hl_trend_small": "Vintage terbaru dan sebelumnya tidak jelas berbeda pada umur yang sama ({metric} pada MOB{mob}: {new} vs {old}); dengan {loans} pinjaman dalam perbandingan ini, selisih sebesar itu masih dalam variasi kebetulan yang wajar.",
+  "dq_path": "Jalur data",
+  "path_ledger": "daftar pinjaman + catatan pembayaran masuk (jadwal angsuran direkonstruksi)",
+  "dq_intro_ledger": "Kami membaca daftar pinjaman dan catatan pembayaran masuk di lingkungan Anda, tanpa jadwal angsuran. Keduanya kami petakan ke tabel standar Lenty, lalu kami menyusun jadwal angsuran (lihat di bawah) dan menghitung ulang kinerja akhir bulan darinya. {nmap} kolom dikenali; kolom data pribadi dibuang sebelum analisis apa pun.",
+  "dq_ledger_note": "**Cara jadwal angsuran disusun.** Data Anda tidak memuat jadwal angsuran, jadi kami mengasumsikan cicilan flat (sama besar): pokok setiap cicilan = nominal pinjaman dibagi jumlah cicilan, dan bunga setiap cicilan = nominal pinjaman × bunga per tahun × tenor dalam tahun, dibagi jumlah cicilan; cicilan jatuh tempo pada tanggal pencairan setiap bulan berikutnya (produk mingguan setiap 7 hari; jika daftar pinjaman Anda menyebut frekuensi pembayaran, misalnya setengah bulanan, mengikuti jarak itu). Pembayaran masuk melunasi bunga cicilan tertua lebih dulu, lalu pokoknya; pembayaran yang menutup seluruh sisa pokok dihitung sebagai pelunasan dipercepat. Semua angka keterlambatan di laporan ini berasal dari jadwal rekonstruksi ini. Jika jadwal Anda yang sebenarnya berbeda (misalnya bunga dari saldo menurun, masa tenggang, atau pinjaman yang direstrukturisasi), hari keterlambatan dan saldo akan berbeda; kami bisa menghitung ulang dengan jadwal Anda yang sebenarnya.",
+  "rec_hist_b_ledger": "Diagnostik ini menyusun jadwal angsuran dari pembayaran masuk Anda dengan asumsi cicilan flat. Jadwal Anda yang sebenarnya (tanggal jatuh tempo dan nominal setiap cicilan) akan menghapus asumsi itu dan membuat hari keterlambatan menjadi tepat.",
+  "path_full": "riwayat angsuran lengkap", "path_snapshots": "status pinjaman bulanan, tanpa riwayat per cicilan", "path_status_only": "hanya status pinjaman terkini",
+  "ew_no_fpd": "Gagal bayar cicilan pertama memerlukan riwayat pembayaran per cicilan, yang tidak ada di data ini, jadi tidak ditampilkan.",
+  "ew_fpd_small": "Belum ada bulan dengan {n} pinjaman atau lebih yang cicilan pertamanya jatuh tempo, jadi gagal bayar cicilan pertama tidak ditampilkan; rasio dari pinjaman yang lebih sedikit sebagian besar hanya kebetulan.",
+  "aq_small": "Belum ada kelompok bulanan dengan {n} pinjaman atau lebih, jadi tabel vintage tidak ditampilkan; rasio dari pinjaman yang lebih sedikit sebagian besar hanya kebetulan. Angka seluruh portofolio ada di bagian 6.",
+  "seg_small": "Perbandingan segmen memerlukan setidaknya 300 pinjaman yang berumur tiga bulan atau lebih. Portofolio ini belum mencapainya, jadi bagian ini dikosongkan untuk sementara.",
+  "ew_no_roll": "Roll rate memerlukan status pinjaman pada setidaknya dua bulan berturut-turut, yang tidak ada di data ini.",
+  "aq_status_intro": "Data ini hanya menunjukkan status setiap pinjaman pada satu tanggal ({d}), jadi setiap vintage muncul sekali, pada umurnya saat ini. Rasio adalah saldo terlambat dibagi nominal pencairan. Vintage yang lebih tua punya waktu lebih lama untuk tertunggak, jadi bandingkan vintage dengan umur yang mirip; kurva vintage lengkap memerlukan riwayat bulanan.",
+  "aq_t_mob": "MOB saat ini",
+  "ch_vin_now": "DPD30+ dan DPD90+ terkini per vintage (satu tanggal status)",
+  "seg_intro_status": "Segmen dibandingkan pada {nl} pinjaman ({amt}) yang berumur setidaknya {mob} bulan pada tanggal status, memakai saldo {metric} mereka pada tanggal itu. Bunga yang diterima tidak ada di data ini, jadi margin bersih tidak ditampilkan.",
+  "seg_intro_noint": "Segmen dibandingkan pada MOB{mob}, memakai {nl} pinjaman ({amt}) yang sudah mencapai umur itu. Bunga yang diterima tidak ada di data ini, jadi margin bersih tidak ditampilkan.",
+  "seg_unk": "Tanpa data bunga, kami belum bisa menilai apakah harganya menutup risiko tambahan.",
+  "hl_hot_noint": "{seglabel}: {share} dari nominal pinjaman tetapi {share90} dari saldo {metric} pada MOB{mob}, rasio {mult} kali portofolio.",
+  "rec_hotn_t": "Periksa lebih dekat: {seglabel}",
+  "rec_hotn_b": "Segmen ini {share} dari nominal pinjaman tetapi {share90} dari saldo {metric} pada MOB{mob}, {mult} kali rasio portofolio. Dengan data bunga yang diterima, kami bisa menilai apakah harganya menutup risiko ini; sampai saat itu, tinjau aturan persetujuan segmen ini dan pantau pinjaman terbarunya.",
+  "rec_hist_t": "Kirim riwayat angsuran untuk melengkapi gambaran",
+  "rec_sched_t": "Kirim jadwal angsuran yang sebenarnya",
+  "rec_hist_b_snapshots": "Diagnostik ini hanya memakai status pinjaman bulanan. Riwayat pembayaran per cicilan akan menambahkan gagal bayar cicilan pertama, sinyal peringatan paling awal, dan imbal hasil yang tepat.",
+  "rec_hist_b_status_only": "Diagnostik ini hanya memakai status terkini setiap pinjaman. Riwayat status bulanan atau pembayaran per cicilan akan menambahkan kurva vintage lengkap, gagal bayar cicilan pertama, dan roll rate, yang menunjukkan dari mana kerugian mulai.",
+  "hl_hot": "{seglabel}: {share} dari nominal pinjaman tetapi {share90} dari saldo {metric} pada MOB{mob}, rasio {mult} kali portofolio.",
+  "hl_hot_cov": "{seglabel}: {mult} kali rasio {metric} portofolio pada MOB{mob} ({share90} dari saldo {metric} pada {share} dari nominal), tetapi harganya menutup risiko itu: margin bersih {net} vs {booknet} untuk portofolio.",
+  "hl_ew2": "Sinyal peringatan dini: FPD{k}+ rata-rata {fpd} dalam {nm} bulan lengkap terakhir ({fpdtrend}); C-M1 rata-rata {cm1} dan {m12} saldo terlambat 1-30 hari bergulir ke 31-60 hari.",
+  "hl_young": " Namun sebagian besar portofolio masih muda, sehingga rasio ini terlihat lebih baik dari kenyataannya (lihat bagian 6).",
+  "hl_bank_ref": " Acuan ini untuk bank; pemberi pinjaman non-bank melayani peminjam yang lebih berisiko dan biasanya lebih tinggi, jadi anggap ini batas bawah rentangnya.",
+  "hl_too_small": "Dengan {loans} pinjaman, sedikit kelompok bulanan yang mencapai {n} pinjaman, jadi temuan vintage, segmen, dan peringatan dini tidak ditampilkan agar variasi kebetulan tidak dibaca sebagai pola. Bagian 6 menunjukkan angka seluruh portofolio, dan temuan akan terisi seiring portofolio bertumbuh.",
+  "ew_pooled": "{nm} bulan terakhir, digabung",
+  "seg_term_note": "Tenor yang lebih pendek sudah melunasi sebagian besar saldonya pada MOB{mob}, jadi rasio keterlambatannya terlihat lebih rendah pada umur yang sama. Bandingkan tenor dengan hati-hati; tenor tidak dipakai untuk memilih segmen di bawah.",
+  "seg_cov": "Harganya menutup risiko tambahan.",
+  "seg_uncov": "Harganya tidak menutup risiko tambahan.",
+  "hl_nohot": "Tidak ada satu segmen pun yang menonjol: setiap grade, tenor, dan kelompok nominal dengan pinjaman yang cukup berada dalam 1,3 kali rasio {metric} portofolio pada MOB{mob}.",
+  "hl_ew": "Sinyal peringatan dini: FPD{k}+ rata-rata {fpd} dalam {nm} bulan lengkap terakhir ({fpdtrend}); dengan roll rate saat ini, {flow} dari setiap saldo lancar mencapai keterlambatan 90+ hari dalam empat bulan.",
+  "trend_up": "naik", "trend_down": "turun", "trend_flat": "stabil",
+  "dq_intro_snapshots": "Kami membaca data pinjaman dan tabel status pinjaman bulanan di lingkungan Anda (tanpa riwayat per cicilan), memetakannya ke tabel standar Lenty, dan menyusun kinerja akhir bulan dari status bulanan. {nmap} kolom dikenali; kolom data pribadi dibuang sebelum analisis apa pun.",
+  "dq_intro_status_only": "Kami membaca data pinjaman beserta status terkini setiap pinjaman di lingkungan Anda (tanpa riwayat), memetakannya ke tabel standar Lenty, dan mengukur keterlambatan pada satu tanggal status itu. {nmap} kolom dikenali; kolom data pribadi dibuang sebelum analisis apa pun.",
+  "dq_intro": "Kami membaca file pinjaman dan file angsuran di lingkungan Anda, memetakannya ke tabel standar Lenty, dan menghitung ulang kinerja akhir bulan dari riwayat angsuran. {nmap} kolom dikenali; kolom data pribadi dibuang sebelum analisis apa pun.",
+  "dq_ready": "Datanya cukup lengkap untuk menjalankan semua bagian laporan ini.",
+  "dq_notready": "Sebagian data wajib tidak ada. Beberapa bagian laporan ini mungkin tidak lengkap; lihat poin di bawah.",
+  "dq_t_item": "Item", "dq_t_val": "Nilai",
+  "dq_loans": "Pinjaman yang dipakai", "dq_amount": "Nominal pencairan", "dq_period": "Periode pencairan",
+  "dq_asof": "Tanggal data", "dq_rows": "Baris jadwal angsuran", "dq_perf": "Baris kinerja akhir bulan",
+  "dq_rate": "Bunga kontrak per tahun (tertimbang)", "dq_terms": "Tenor utama", "dq_check": "Cek mandiri bunga",
+  "dq_check_val": "{implied} hasil hitung vs {contract} kontrak (MOB{mob})",
+  "dq_confirm": "Poin yang perlu dikonfirmasi dengan tim Anda",
+  "dq_fyi": "Sebagai informasi",
+  "dq_assume": "Asumsi yang kami pakai",
+  "dq_none": "Tidak ada.",
+  "aq_intro": "Setiap baris adalah satu vintage (pinjaman yang dicairkan pada bulan yang sama). Rasio adalah saldo terlambat pada bulan sejak pencairan (MOB) tertentu dibagi nominal pencairan, sehingga bisa dibandingkan antar-vintage yang berbeda ukuran. Saldo yang dihapus buku tetap dihitung di angka 90+.",
+  "aq_t_vin": "Vintage", "aq_t_loans": "Pinjaman", "aq_t_amt": "Nominal",
+  "aq_trend_note": "Membandingkan {n} vintage terbaru yang sudah mencapai MOB{mob} dengan {n} vintage sebelumnya: {metric} {new} vs {old}.",
+  "ch_vin30": "Vintage DPD30+ (saldo terlambat / nominal pencairan)",
+  "ch_vin90": "Vintage DPD90+ (saldo terlambat / nominal pencairan)",
+  "ew_fpd_intro": "Gagal bayar cicilan pertama (FPD3+ dan FPD{k}+) menghitung pinjaman yang cicilan pertamanya belum lunas dalam 3 atau {k} hari setelah jatuh tempo, per bulan jatuh tempo cicilan pertama. Hanya bulan yang lengkap yang ditampilkan. FPD3+ lebih banyak mengukur kebiasaan membayar; FPD{k}+ lebih dekat ke gagal bayar awal yang sebenarnya.",
+  "ew_t_month": "Bulan jatuh tempo pertama", "ew_t_due": "Pinjaman jatuh tempo",
+  "ew_roll_intro": "Roll rate menunjukkan berapa banyak saldo yang bergeser satu kelompok lebih terlambat setiap bulan. C-M1 adalah porsi saldo lancar bulan lalu yang terlambat 1-30 hari bulan ini; M1-M2 porsi saldo 1-30 hari yang menjadi 31-60 hari, dan seterusnya.",
+  "ew_t_cal": "Bulan", "ew_flow": "Dengan mengalikan empat roll rate rata-rata dari {nm} bulan terakhir, {flow} dari saldo lancar mencapai keterlambatan 90+ hari empat bulan kemudian.",
+  "ch_fpd": "Gagal bayar cicilan pertama per bulan jatuh tempo pertama",
+  "ch_roll": "Roll rate per bulan kalender (berbasis saldo)",
+  "seg_intro": "Segmen dibandingkan pada MOB{mob}, memakai {nl} pinjaman ({amt}) yang sudah mencapai umur itu. Margin bersih sampai MOB{mob} = bunga yang diterima sampai MOB{mob} dikurangi saldo {metric} (dianggap kerugian) dikurangi biaya dana {ftp}% per tahun, semuanya sebagai porsi dari nominal pencairan. Angka ini lebih rendah dari kerugian sepanjang umur pinjaman, tetapi urutan antarsegmennya bisa diandalkan.",
+  "seg_t_level": "Segmen", "seg_t_loans": "Pinjaman", "seg_t_share": "Porsi nominal", "seg_t_rate": "Bunga rata-rata",
+  "seg_t_risk": "{metric} pada MOB{mob}", "seg_t_mult": "vs portofolio", "seg_t_net": "Margin bersih sampai MOB{mob}",
+  "seg_book": "Seluruh portofolio",
+  "seg_hot_h": "Segmen bermasalah",
+  "seg_hot_item": "**{seglabel}**: {share} dari nominal, {share90} dari saldo {metric}, {mult}× rasio portofolio; margin bersih {net} vs {booknet} untuk portofolio.",
+  "seg_nohot": "Tidak ada segmen dengan porsi minimal 5% nominal yang berada di atas 1,3 kali rasio {metric} portofolio.",
+  "seg_cool_h": "Ruang untuk tumbuh",
+  "seg_cool_item": "**{seglabel}**: {mult}× rasio {metric} portofolio dengan margin bersih {net}, di atas {booknet} untuk portofolio.",
+  "dim_risk_grade": "Grade risiko", "dim_term": "Tenor", "dim_amount": "Nominal pinjaman", "dim_product": "Produk",
+  "dim_channel": "Kanal", "dim_customer_tenure": "Nasabah baru atau ulang",
+  "term_lvl": "{t:g} bulan", "other": "Lainnya", "term_lvl_weeks": "{t:g} minggu", "term_lvl_days": "{t:g} hari",
+  "ch_seg": "{metric} pada MOB{mob} per {dim}",
+  "bm_intro": "Angka industri berasal dari {source}. {note}",
+  "bm_t_metric": "Ukuran", "bm_t_val": "Nilai",
+  "bm_own": "Portofolio Anda, rasio 90+, {month}",
+  "bm_own30": "Portofolio Anda, rasio 30+, {month}",
+  "bm_own_growth": "Portofolio Anda, pertumbuhan saldo outstanding 12 bulan sampai {month}",
+  "bm_gap_flag": "Rasio 90+ Anda {gap} poin {dir} {line}.",
+  "bm_cap_row": "Pinjaman Anda dengan harga di atas {cap}% per tahun, porsi dari nominal pinjaman",
+  "bm_cap_note": "{share} dari nominal yang Anda salurkan memiliki bunga kontrak di atas {cap}% per tahun, {label}. Periksa pinjaman mana yang terkena batas itu; untuk pinjaman yang terkena, margin setiap segmen harus tetap positif pada {cap}% atau lebih rendah.",
+  "rec_cap_t": "Periksa harga terhadap batas {cap}%",
+  "rec_cap_b": "{share} dari nominal pinjaman berharga di atas {cap}% per tahun. Pastikan pinjaman mana yang terkena batas, lalu hitung ulang margin bersih setiap segmen pada {cap}% untuk melihat segmen mana yang masih menghasilkan setelah kerugian.",
+  "above": "di atas", "below": "di bawah",
+  "bm_growth_warn": "Saldo outstanding Anda tumbuh {g} dalam 12 bulan terakhir. Di portofolio yang tumbuh cepat, sebagian besar pinjaman masih terlalu muda untuk terlambat 90 hari, sehingga rasio posisi ini terlihat lebih baik dari kenyataannya; tampilan vintage di bagian 3 adalah perbandingan yang lebih adil.",
+  "bm_date_warn": "Data Anda berakhir pada {own}, sedangkan angka industri untuk {bm}. Perbandingan ini menunjukkan besarnya selisih, bukan posisi hari ini.",
+  "ch_bm": "Rasio 90+ Anda per bulan, dengan garis acuan industri",
+  "bm_line": "Industri, {m}",
+  "rec_hot_t": "Perketat atau naikkan harga: {seglabel}",
+  "rec_hot_b": "Segmen ini {share} dari nominal pinjaman tetapi {share90} dari saldo {metric} pada MOB{mob}, {mult} kali rasio portofolio, dan margin bersihnya ({net}) di bawah portofolio ({booknet}), jadi harganya tidak menutup risiko. Uji batas persetujuan yang lebih ketat atau harga yang lebih tinggi untuk pinjaman baru di segmen ini selama satu atau dua bulan, lalu bandingkan DPD30+ MOB3-nya dengan bagian portofolio lainnya.",
+  "rec_neg_t": "Hentikan atau tetapkan ulang harga: {seglabel}",
+  "rec_neg_b": "Setelah kerugian dan biaya dana, segmen ini menghasilkan {net} dari nominal pinjaman sampai MOB{mob}, dibandingkan {booknet} untuk portofolio. Naikkan harganya setidaknya sampai impas, atau hentikan pinjaman baru di segmen ini.",
+  "rec_cool_t": "Kembangkan: {seglabel}",
+  "rec_cool_b": "Rasio {metric} segmen ini {mult} kali portofolio dan margin bersihnya ({net}) di atas portofolio ({booknet}). Segmen ini bisa mendapat porsi lebih besar dari pinjaman baru dengan sedikit tambahan risiko; naikkan plafon atau pemasaran di sini lebih dulu.",
+  "rec_vin_t": "Cari tahu apa yang berubah pada vintage terbaru",
+  "rec_vin_b": "{metric} pada MOB{mob} adalah {new} untuk vintage terbaru dibandingkan {old} sebelumnya. Bandingkan komposisi kanal, produk, dan skor antara kedua kelompok, dan periksa apakah ada perubahan kebijakan atau model yang waktunya sama dengan perubahan ini.",
+  "rec_roll_t": "Mulai penagihan lebih awal",
+  "rec_roll_b": "{rate} dari saldo terlambat 1-30 hari bergulir ke 31-60 hari. Menghubungi peminjam di hari-hari pertama setelah jatuh tempo biasanya murah dan di situlah sebagian besar pemulihan terjadi; pantau M1-M2 setiap bulan sebagai hasilnya.",
+  "rec_fpd_t": "Tinjau proses pengajuan dan pemeriksaan penipuan beberapa bulan terakhir",
+  "rec_fpd_b": "FPD{k}+ naik dari {old} menjadi {new} dalam {nm} bulan lengkap terakhir. Gagal bayar cicilan pertama biasanya menunjuk ke pemeriksaan identitas, penipuan, atau kemampuan bayar saat pengajuan, bukan ke penagihan.",
+  "rec_flag_t": "Bersiap menghadapi {line}",
+  "rec_flag_b": "Rasio 90+ Anda {own}, {gap} poin dari batas itu. Pantau setiap bulan bersama tampilan vintage, dan sepakati sejak awal segmen mana yang diperlambat jika jaraknya tinggal satu poin.",
+  "rec_flag_above_t": "Turunkan rasio 90+ kembali di bawah {line}",
+  "rec_flag_above_b": "Rasio 90+ Anda {own}, sudah {gap} poin di atas batas itu. Perlambat pinjaman baru di segmen terlemah (bagian 5), mulai penagihan lebih awal, dan pantau rasionya setiap bulan bersama tampilan vintage sampai kembali di bawah batas.",
+  "rec_growth_t": "Kelola risiko per vintage, bukan dengan rasio akhir bulan",
+  "rec_growth_b": "Portofolio tumbuh {g} dalam setahun, jadi rasio 90+ akhir bulan ({own}) sebagian besar mencerminkan pinjaman muda. Pakai DPD90+ vintage pada MOB6 dan MOB12 sebagai target risiko utama dan laporkan rasio akhir bulan di sampingnya.",
+  "rec_data_t": "Sepakati definisi data dengan tim Anda",
+  "rec_data_b": "{n} poin di bagian 2 perlu dikonfirmasi, misalnya: {first} Setelah disepakati, angka bulanan cukup stabil untuk dijalankan setiap bulan.",
+  "rec_mon_t": "Pantau tiga indikator awal setiap bulan",
+  "rec_mon_b": "DPD30+ MOB3 per vintage, FPD{k}+ per bulan jatuh tempo pertama, dan C-M1 bereaksi dalam satu sampai tiga bulan setelah ada perubahan dalam penilaian kredit, jauh sebelum angka 90+ bergerak.",
+  "next_intro": "Diagnostik ini adalah gambaran satu kali. Layanan berbayar tahap pertama menjadikannya rutinitas bulanan yang berjalan di lingkungan Anda sendiri, sehingga tim risiko Anda setiap bulan melihat segmen mana yang memburuk dan mana yang bisa dikembangkan.",
+  "next_m1": "**Bulan 1:** laporan pemantauan portofolio bulanan (vintage, FPD, roll rate, jarak ke batas regulator) dan rencana kerja untuk rekomendasi 1, misalnya uji mundur (back-test) perubahan skor atau harga.",
+  "next_m2": "**Bulan 2:** pemantauan bulanan, ditambah simulasi harga dan persetujuan per segmen di bawah batas bunga atau aturan baru.",
+  "next_m3": "**Bulan 3:** pemantauan bulanan, ditambah satu topik pilihan Anda (misalnya strategi penagihan atau imbal hasil per kanal), dan evaluasi dengan usulan untuk setahun.",
+  "next_how": "Cara kerjanya sama seperti diagnostik: analis Anda memakai Claude dengan Lenty di lingkungan Anda, baca-saja, dan hanya hasil agregat yang sampai ke AI. Lenty menjaga satu set definisi metrik yang disepakati dengan Anda, sehingga pada bulan ke-3 analis Anda bisa menjalankan pemantauan bulanan sendiri. Satu rapat evaluasi 45 menit setiap bulan.",
+  "next_price": "Tahap pertama: USD 1.500 per bulan selama 3 bulan, dibayar bulanan, dan bisa dihentikan di akhir bulan mana pun.",
+  "next_cta": "Balas laporan ini atau tulis ke eric@lentyai.com untuk berdiskusi.",
+  "h_next_ss": "8. Langkah berikutnya: tinjauan gratis bersama analis Lenty",
+  "ss_intro": "Laporan ini disusun otomatis dari file Anda, dengan aturan yang tidak mengenal bisnis Anda. Dalam diagnostik gratis 2 minggu, analis Lenty membahasnya bersama tim Anda: memeriksa setiap asumsi di bagian 2 bersama Anda, menambahkan potongan analisis yang penting untuk produk Anda (misalnya grade risiko × tenor, atau kanal × nasabah baru dan ulang), dan mengubah rekomendasi menjadi rencana aksi singkat.",
+  "ss_how": "Cara kerjanya sama seperti laporan ini: analisis berjalan di lingkungan Anda, baca-saja, dan data pinjaman Anda tetap di tempat Anda. Satu panggilan singkat untuk memulai dan satu sesi pembahasan hasil selama 30 menit. Gratis untuk pemberi pinjaman pertama kami, tanpa kewajiban untuk melanjutkan.",
+  "ss_cta": "Tulis ke eric@lentyai.com untuk menjadwalkannya.",
+  "bm_coop_note": "Tidak ada data keterlambatan bulanan yang dipublikasikan untuk koperasi, jadi dipakai angka publik yang paling dekat: perusahaan pembiayaan (multifinance), yang juga menyalurkan pinjaman dengan cicilan bulanan selama satu sampai tiga tahun. Platform P2P memberi pinjaman yang lebih pendek dan lebih berisiko, jadi TWP90-nya hanya ditampilkan sebagai konteks.",
+  "app_items": [
+   "**Vintage DPD30+ / DPD90+:** saldo yang terlambat lebih dari 30 / 90 hari pada bulan sejak pencairan tertentu, dibagi nominal pencairan vintage itu. Pada satu titik waktu, berbasis saldo; saldo yang dihapus buku tetap di 90+.",
+   "**Bulan sejak pencairan (MOB):** MOB0 adalah akhir bulan pencairan.",
+   "**Rasio 90+ (portofolio):** saldo yang terlambat lebih dari 90 hari dibagi saldo outstanding, tidak termasuk pinjaman yang dihapus buku. Sama dengan dasar TWP90 OJK (tingkat wanprestasi 90 hari; TKB90 = 100% − TWP90).",
+   "**Aturan hapus buku:** pinjaman dianggap dihapus buku pada akhir bulan pertama dengan keterlambatan lebih dari {wo} hari, kecuali data Anda memuat tanggal hapus buku.",
+   "**FPD{k}+:** cicilan pertama belum lunas dalam {k} hari setelah jatuh tempo, per bulan jatuh tempo pertama; bulan yang belum lengkap tidak ditampilkan.",
+   "**Roll rate:** saldo yang bergeser satu kelompok lebih terlambat dari satu akhir bulan ke akhir bulan berikutnya, dibagi saldo di kelompok sebelumnya pada bulan lalu.",
+   "**Cicilan yang dibayar sebagian** dihitung belum lunas dan keterlambatannya terus bertambah.",
+   "**Margin bersih sampai MOB m:** bunga yang diterima sampai MOB m, dikurangi saldo 90+ pada MOB m, dikurangi biaya dana (bunga per tahun × akumulasi saldo akhir bulan ÷ 12), semuanya dibagi nominal pencairan.",
+   "**Privasi:** semua angka adalah agregat; sel dengan kurang dari {n} pinjaman tidak ditampilkan.",
+  ],
+ },
 }
 
 def short_point(text, limit=160):
@@ -376,32 +539,45 @@ def short_point(text, limit=160):
 def tr(lang, key, **kw):
     return S[lang][key].format(**kw) if kw else S[lang][key]
 
+LANG = "en"   # language of the report being built: Indonesian writes 1.234,5 (dot thousands, comma decimals)
+_SWAP = str.maketrans({",": ".", ".": ","})
+
+def LOC(t):
+    return t.translate(_SWAP) if LANG == "id" else t
+
+def bl(d, lang):
+    """A benchmark label in the report language (English when benchmarks.json has none)."""
+    return d.get(lang) or d.get("en", "")
+
+def _units():
+    return ((1e12, " triliun"), (1e9, " miliar"), (1e6, " jt")) if LANG == "id" else ((1e12, "tn"), (1e9, "bn"), (1e6, "m"))
+
 def P(x, d=2):
-    return "–" if x is None or (isinstance(x, float) and not np.isfinite(x)) else f"{x:.{d}f}%"
+    return "–" if x is None or (isinstance(x, float) and not np.isfinite(x)) else LOC(f"{x:.{d}f}%")
 
 def N(x):
-    return f"{x:,.0f}"
+    return LOC(f"{x:,.0f}")
 
 def money(x):
     x = float(x)
-    for v, s in ((1e12, "tn"), (1e9, "bn"), (1e6, "m")):
+    for v, s in _units():
         if abs(x) >= v:
-            return f"{x / v:,.2f}{s}"
-    return f"{x:,.0f}"
+            return LOC(f"{x / v:,.2f}") + s
+    return LOC(f"{x:,.0f}")
 
 def unit_for(vals):
     m = max(abs(float(v)) for v in vals) if len(vals) else 0
-    for v, s in ((1e12, "tn"), (1e9, "bn"), (1e6, "m")):
+    for v, s in _units():
         if m >= v * 10:
             return v, s
     return 1, ""
 
 def amt_u(x, u):
     v, s = u
-    return f"{float(x) / v:,.2f}{s}" if s else f"{float(x):,.0f}"
+    return LOC(f"{float(x) / v:,.2f}") + s if s else LOC(f"{float(x):,.0f}")
 
 def mult(x):
-    return f"{x:.1f}"
+    return LOC(f"{x:.1f}")
 
 # ======================================================================== data
 def read_any(d, name, dates):
@@ -646,6 +822,12 @@ def charts(out, lang, vin, fpd3, fpdk, k, roll, stock, seginfo, bm, level="full"
                 plt.rcParams["font.family"] = font_manager.FontProperties(fname=f).get_name()
                 break
     plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 9})
+    from matplotlib.ticker import FuncFormatter
+    def _save(fig, path, **kw):
+        if lang == "id":     # 2,5 not 2.5 on the value axis
+            for a in fig.axes:
+                a.yaxis.set_major_formatter(FuncFormatter(lambda v, _p: LOC(f"{v:g}")))
+        fig.savefig(path, **kw)
     cdir = out / "charts" / lang; cdir.mkdir(parents=True, exist_ok=True)
     files = {}
     BLUE, ORANGE, GREY, RED = "#2a6f97", "#dd8452", "#8c8c8c", "#c44e52"
@@ -658,7 +840,7 @@ def charts(out, lang, vin, fpd3, fpdk, k, roll, stock, seginfo, bm, level="full"
         ax.set_xticks(x); ax.set_xticklabels([f"{a}\nMOB{b}" for a, b in zip(v["vintage"], v["months_on_book"])], fontsize=6.5)
         ax.set_ylabel("%"); ax.grid(axis="y", alpha=.3); ax.legend(frameon=False, fontsize=8)
         ax.set_title(tr(lang, "ch_vin_now"), fontsize=10)
-        fig.tight_layout(); fig.savefig(cdir / "vintage_curves.png", dpi=150); plt.close(fig)
+        fig.tight_layout(); _save(fig, cdir / "vintage_curves.png", dpi=150); plt.close(fig)
         files["ch_vin"] = f"charts/{lang}/vintage_curves.png"
         vin = vin.iloc[0:0]
     fig, axs = plt.subplots(1, 2, figsize=(10, 3.9), sharex=True)
@@ -672,7 +854,7 @@ def charts(out, lang, vin, fpd3, fpdk, k, roll, stock, seginfo, bm, level="full"
     if len(vs):
         axs[1].legend(ncol=1, fontsize=6.5, frameon=False, bbox_to_anchor=(1.01, 1), loc="upper left")
     if len(vs):
-        fig.tight_layout(); fig.savefig(cdir / "vintage_curves.png", dpi=150)
+        fig.tight_layout(); _save(fig, cdir / "vintage_curves.png", dpi=150)
         files["ch_vin"] = f"charts/{lang}/vintage_curves.png"
     plt.close(fig)
     if len(fpd3) or len(fpdk):
@@ -683,7 +865,7 @@ def charts(out, lang, vin, fpd3, fpdk, k, roll, stock, seginfo, bm, level="full"
             ax.plot(fpdk["due_month"], fpdk["fpd"], marker="s", color=ORANGE, label=f"FPD{k}+")
         ax.set_title(tr(lang, "ch_fpd"), fontsize=10); ax.set_ylabel("%"); ax.legend(frameon=False)
         ax.tick_params(axis="x", rotation=60, labelsize=7); ax.grid(alpha=.3); ax.set_ylim(bottom=0)
-        fig.tight_layout(); fig.savefig(cdir / "fpd.png", dpi=150); plt.close(fig); files["ch_fpd"] = f"charts/{lang}/fpd.png"
+        fig.tight_layout(); _save(fig, cdir / "fpd.png", dpi=150); plt.close(fig); files["ch_fpd"] = f"charts/{lang}/fpd.png"
     r = roll.dropna(how="all", subset=["C-M1", "M1-M2", "M2-M3", "M3-M4"]).tail(12)
     if len(r):
         fig, axs = plt.subplots(1, 2, figsize=(8.5, 3.0))
@@ -696,7 +878,7 @@ def charts(out, lang, vin, fpd3, fpdk, k, roll, stock, seginfo, bm, level="full"
         for a in axs:
             a.tick_params(axis="x", rotation=60, labelsize=7); a.grid(alpha=.3); a.set_ylabel("%"); a.set_ylim(bottom=0)
         fig.suptitle(tr(lang, "ch_roll"), fontsize=10)
-        fig.tight_layout(); fig.savefig(cdir / "roll_rates.png", dpi=150); plt.close(fig); files["ch_roll"] = f"charts/{lang}/roll_rates.png"
+        fig.tight_layout(); _save(fig, cdir / "roll_rates.png", dpi=150); plt.close(fig); files["ch_roll"] = f"charts/{lang}/roll_rates.png"
     if seginfo is not None:
         sg = seginfo["seg"]
         dim = seginfo["dims"][0]
@@ -707,24 +889,24 @@ def charts(out, lang, vin, fpd3, fpdk, k, roll, stock, seginfo, bm, level="full"
         ax.axhline(seginfo["book"]["risk"], color=GREY, ls="--", lw=1)
         ax.text(len(d) - 0.5, seginfo["book"]["risk"], " " + tr(lang, "seg_book"), va="bottom", ha="right", fontsize=8, color=GREY)
         for i, (x, y) in enumerate(zip(d["level"], d["risk"])):
-            ax.text(i, y, f"{y:.2f}%", ha="center", va="bottom", fontsize=7)
+            ax.text(i, y, LOC(f"{y:.2f}%"), ha="center", va="bottom", fontsize=7)
         ax.set_ylabel("%"); ax.grid(axis="y", alpha=.3)
         ax.set_title(tr(lang, "ch_seg", metric=seginfo["metric"], mob=seginfo["mob"], dim=dimname(lang, dim)), fontsize=10)
-        fig.tight_layout(); fig.savefig(cdir / "segments.png", dpi=150); plt.close(fig); files["ch_seg"] = f"charts/{lang}/segments.png"
+        fig.tight_layout(); _save(fig, cdir / "segments.png", dpi=150); plt.close(fig); files["ch_seg"] = f"charts/{lang}/segments.png"
     if len(stock) and bm:
         s = stock.tail(12)
         fig, ax = plt.subplots(figsize=(8.5, 3.4))
         ax.plot(s["obs_month"], s["r90"], marker="o", color=BLUE, label="90+")
         ax.axhline(bm["headline"]["value"], color=ORANGE, ls="--", lw=1.2)
-        ax.text(0, bm["headline"]["value"], " " + bm["headline"]["label"][lang], va="bottom", fontsize=7.5, color=ORANGE)
+        ax.text(0, bm["headline"]["value"], " " + bl(bm["headline"]["label"], lang), va="bottom", fontsize=7.5, color=ORANGE)
         if bm.get("flag_line"):
             ax.axhline(bm["flag_line"]["value"], color=RED, ls=":", lw=1.2)
-            ax.text(0, bm["flag_line"]["value"], " " + bm["flag_line"]["label"][lang], va="top", fontsize=7.5, color=RED)
+            ax.text(0, bm["flag_line"]["value"], " " + bl(bm["flag_line"]["label"], lang), va="top", fontsize=7.5, color=RED)
         top = max(s["r90"].max(), bm["headline"]["value"]) * 1.25
         ax.set_ylim(0, top); ax.set_ylabel("%"); ax.grid(alpha=.3)
         ax.tick_params(axis="x", rotation=60, labelsize=7)
         ax.set_title(tr(lang, "ch_bm"), fontsize=10)
-        fig.tight_layout(); fig.savefig(cdir / "benchmark.png", dpi=150); plt.close(fig); files["ch_bm"] = f"charts/{lang}/benchmark.png"
+        fig.tight_layout(); _save(fig, cdir / "benchmark.png", dpi=150); plt.close(fig); files["ch_bm"] = f"charts/{lang}/benchmark.png"
     return files
 
 # ======================================================================== report text
@@ -735,8 +917,8 @@ def md_table(headers, rows):
 
 def drop_net(t):
     """Remove the net-margin clause when there is no interest data."""
-    t = re.sub(r"[;；]\s*(net margin|净利差)[^.。]*([.。])", r"\2", t)
-    t = re.sub(r"\s*(with net margin|，净利差)[^.。]*([.。])", r"\2", t)
+    t = re.sub(r"[;；]\s*(net margin|净利差|margin bersih)[^.。]*([.。])", r"\2", t)
+    t = re.sub(r"\s*(with net margin|，净利差|dengan margin bersih)[^.。]*([.。])", r"\2", t)
     return t
 
 KEEP_CLI = False   # self-serve: the reader runs the kit, so rerun options stay in the text
@@ -754,18 +936,21 @@ def dimname(lang, dim):
 
 def seglabel(lang, r, cap=False):
     if r["dim"] == "customer_tenure" and r["level"] in ("new", "repeat"):
-        t = {"new": ("新客", "new customers"), "repeat": ("老客", "repeat customers")}[r["level"]][1 if lang == "en" else 0]
-        return t[0].upper() + t[1:] if cap and lang == "en" else t
+        t = {"new": {"zh": "新客", "en": "new customers", "id": "nasabah baru"},
+             "repeat": {"zh": "老客", "en": "repeat customers", "id": "nasabah ulang"}}[r["level"]][lang]
+        return t[0].upper() + t[1:] if cap and lang != "zh" else t
     if str(r["dim"]).startswith("x:"):
-        return f"{r['level']}（{r['dim'][2:]}）" if lang != "en" else f"{r['level']} ({r['dim'][2:]})"
+        # the lender's own column: "Cagaran: Ada" reads better than "Ada (Cagaran)" when the values are yes / no
+        return f"{r['dim'][2:]}「{r['level']}」" if lang == "zh" else f"{r['dim'][2:]}: {r['level']}"
     d = tr(lang, "dim_" + r["dim"])
-    if lang != "en":
+    if lang == "zh":
         return f"{d}「{r['level']}」"
     t = f"{d.lower()} {r['level']}"
     return t[0].upper() + t[1:] if cap else t
 
 def build(args):
-    lang = args.lang
+    global LANG
+    lang = LANG = args.lang
     d = Path(args.onboard_dir)
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     (out / "tables" / lang).mkdir(parents=True, exist_ok=True)
@@ -780,14 +965,18 @@ def build(args):
     bms = json.loads((HERE / "benchmarks.json").read_text())
     bm = bms.get(args.country) if args.country else None
     lt = getattr(args, "lender_type", "unknown")
+    if lt == "unknown" and H.get("lender_type_guess"):
+        lt = H["lender_type_guess"]           # from the column names (section 2 says so)
     global KEEP_CLI
     KEEP_CLI = bool(getattr(args, "selfserve", False))
-    if bm and args.country == "ID" and lt == "multifinance":
-        # a multifinance company is compared with multifinance NPF, not the P2P TWP90 line
+    if bm and args.country == "ID" and lt in ("multifinance", "coop"):
+        # a multifinance company is compared with multifinance NPF, not the P2P TWP90 line; a cooperative too (no public
+        # monthly series for koperasi; multifinance installment loans are the closest public figure), with a note
         nf = next((r for r in bm.get("refs", []) if "Multifinance" in r["label"]["en"]), None)
         if nf:
             bm = {**bm, "headline": {"metric": "NPF", "value": nf["value"], "label": nf["label"]},
-                  "refs": [r for r in bm["refs"] if r is not nf], "flag_line": None, "growth": None, "context": None}
+                  "refs": ([bm["headline"]] if lt == "coop" else []) + [r for r in bm["refs"] if r is not nf], "flag_line": None, "growth": None,
+                  "context": {"en": tr("en", "bm_coop_note"), "zh": tr("zh", "bm_coop_note"), "id": tr("id", "bm_coop_note")} if lt == "coop" else None}
     cur = f" {args.currency}" if args.currency else ""
 
     vin = vintage_table(pf, min_n)
@@ -887,8 +1076,8 @@ def build(args):
                              tr(lang, "rec_cap_b", share=P(cap_share, 1), cap=f"{bm['rate_cap']['value']:g}")))
     if bm and bm.get("flag_line") and lt == "p2p" and last is not None and last["r90"] >= 0.8 * bm["flag_line"]["value"]:
         above = last["r90"] > bm["flag_line"]["value"]
-        recs.append((3.2 if above else 2.6, tr(lang, "rec_flag_above_t" if above else "rec_flag_t", line=bm["flag_line"]["label"][lang]),
-                     tr(lang, "rec_flag_above_b" if above else "rec_flag_b", own=P(last["r90"]), gap=f"{abs(bm['flag_line']['value'] - last['r90']):.2f}")))
+        recs.append((3.2 if above else 2.6, tr(lang, "rec_flag_above_t" if above else "rec_flag_t", line=bl(bm["flag_line"]["label"], lang)),
+                     tr(lang, "rec_flag_above_b" if above else "rec_flag_b", own=P(last["r90"]), gap=LOC(f"{abs(bm['flag_line']['value'] - last['r90']):.2f}"))))
     if growth is not None and growth > 50 and long_book and last is not None:
         recs.append((1.8, tr(lang, "rec_growth_t"), tr(lang, "rec_growth_b", g=P(growth, 0), own=P(last["r90"]))))
     if confirms:
@@ -921,7 +1110,7 @@ def build(args):
     if bm and last is not None:
         own, ref = last["r90"], bm["headline"]["value"]
         key = "hl_bm_near" if abs(own - ref) / ref < 0.15 else ("hl_bm_above" if own > ref else "hl_bm_below")
-        h = tr(lang, key, own=P(own), bm=P(ref), bmlabel=bm["headline"]["label"][lang])
+        h = tr(lang, key, own=P(own), bm=P(ref), bmlabel=bl(bm["headline"]["label"], lang))
         if growth is not None and growth > 50 and long_book and own < ref:
             h += tr(lang, "hl_young")
         if "bank" in bm["headline"]["label"]["en"].lower() and lt != "bank":
@@ -995,7 +1184,7 @@ def build(args):
     w("")
     w(f"### {tr(lang, 'dq_confirm')}")
     w("")
-    shown = [c for c in confirms if not (level == "ledger" and (c.startswith("There is no repayment schedule") or c.startswith("没有还款计划")))]
+    shown = [c for c in confirms if not (level == "ledger" and (c.startswith("There is no repayment schedule") or c.startswith("没有还款计划") or c.startswith("Tidak ada jadwal angsuran")))]
     for c in shown or [tr(lang, "dq_none")]:
         w(f"- {c}")
     w("")
@@ -1093,7 +1282,7 @@ def build(args):
         w("")
         hdr = [tr(lang, "seg_t_level"), tr(lang, "seg_t_loans"), tr(lang, "seg_t_share"), tr(lang, "seg_t_rate"),
                tr(lang, "seg_t_risk", metric=seg["metric"], mob=seg["mob"]), tr(lang, "seg_t_mult"), tr(lang, "seg_t_net", mob=seg["mob"])]
-        rows = [[f"**{tr(lang, 'seg_book')}**", N(b["loans"]), "100%", P(b["rate"], 1), P(b["risk"]), "1.0", P(b["net"])]]
+        rows = [[f"**{tr(lang, 'seg_book')}**", N(b["loans"]), "100%", P(b["rate"], 1), P(b["risk"]), mult(1.0), P(b["net"])]]
         for _, r in seg["seg"].iterrows():
             rows.append([seglabel(lang, r, cap=True), N(r["loans"]), P(r["share"], 1), P(r["rate"], 1), P(r["risk"]), mult(r["mult"]), P(r["net"])])
         if not has_int:
@@ -1132,37 +1321,37 @@ def build(args):
     # benchmark
     date_gap = None
     if bm:
-        w(f"## {tr(lang, 'h_bm', country=bm['country'][lang])}")
+        w(f"## {tr(lang, 'h_bm', country=bl(bm['country'], lang))}")
         w("")
-        w(tr(lang, "bm_intro", source=bm["source"][lang], note=bm["metric_note"][lang]))
+        w(tr(lang, "bm_intro", source=bl(bm["source"], lang), note=bl(bm["metric_note"], lang)))
         w("")
         rows = []
         if last is not None:
             rows.append([f"**{tr(lang, 'bm_own', month=last['obs_month'])}**", f"**{P(last['r90'])}**"])
             rows.append([tr(lang, "bm_own30", month=last["obs_month"]), P(last["r30"])])
-        rows.append([bm["headline"]["label"][lang], P(bm["headline"]["value"])])
+        rows.append([bl(bm["headline"]["label"], lang), P(bm["headline"]["value"])])
         if bm.get("flag_line"):
-            rows.append([bm["flag_line"]["label"][lang], P(bm["flag_line"]["value"], 1)])
+            rows.append([bl(bm["flag_line"]["label"], lang), P(bm["flag_line"]["value"], 1)])
         for rf in bm.get("refs", []):
-            rows.append([rf["label"][lang], P(rf["value"])])
+            rows.append([bl(rf["label"], lang), P(rf["value"])])
         if growth is not None:
             rows.append([tr(lang, "bm_own_growth", month=last["obs_month"]), P(growth, 1)])
         if bm.get("growth"):
-            rows.append([bm["growth"]["label"][lang], P(bm["growth"]["value"], 1)])
+            rows.append([bl(bm["growth"]["label"], lang), P(bm["growth"]["value"], 1)])
         if cap_share is not None:
             rows.append([tr(lang, "bm_cap_row", cap=f"{bm['rate_cap']['value']:g}"), P(cap_share, 1)])
         w(md_table([tr(lang, "bm_t_metric"), tr(lang, "bm_t_val")], rows))
         w("")
         if last is not None and bm.get("flag_line") and lt in ("p2p", "unknown"):
             gap = last["r90"] - bm["flag_line"]["value"]
-            w(tr(lang, "bm_gap_flag", gap=f"{abs(gap):.2f}", dir=tr(lang, "above" if gap > 0 else "below"), line=bm["flag_line"]["label"][lang]))
+            w(tr(lang, "bm_gap_flag", gap=LOC(f"{abs(gap):.2f}"), dir=tr(lang, "above" if gap > 0 else "below"), line=bl(bm["flag_line"]["label"], lang)))
             w("")
         if cap_share is not None and cap_share >= 1:
             capv = f"{bm['rate_cap']['value']:g}"
-            w(tr(lang, "bm_cap_note", share=P(cap_share, 1), cap=capv, label=bm["rate_cap"]["label"][lang]))
+            w(tr(lang, "bm_cap_note", share=P(cap_share, 1), cap=capv, label=bl(bm["rate_cap"]["label"], lang)))
             w("")
         if bm.get("context"):
-            w(bm["context"][lang])
+            w(bl(bm["context"], lang))
             w("")
         if growth is not None and growth > 50 and long_book:
             w(tr(lang, "bm_growth_warn", g=P(growth, 0)))
@@ -1227,7 +1416,7 @@ def build(args):
     elif level != "full":
         A.append("- 数据路径不是完整还款记录（" + tr("zh", "path_" + level) + "），报告已按这条路径删掉了算不了的部分，读数会上先讲清楚。")
     if any("Kol" in i["text"] for i in issues):
-        A.append("- 用了 Kol 五级分类换算：默认对照表在 template/kol_mapping.csv（bank / p2p 两套），和客户逐级确认天数区间，确认后的版本用 lenty_onboard.py --kol-map 重跑。")
+        A.append("- 用了 Kol 五级分类换算：默认对照表在 template/kol_mapping.csv（bank / multifinance / p2p 三套，--lender-type p2p 或 multifinance 会自动用对应那套），和客户逐级确认天数区间，确认后的版本用 lenty_onboard.py --kol-map 重跑。")
     if confirms:
         A.append(f"- 第 2 节有 {len(confirms)} 条「需要确认」：最好在读数会前和客户确认，确认后用 lenty_onboard.py 的相应参数重跑。")
     if date_gap is not None and date_gap > 6:
@@ -1240,6 +1429,8 @@ def build(args):
             A.append("- 没找到热点客群：考虑交叉维度（评级 × 期限）或向客户要更多字段，再决定结论怎么写。")
     if bm is None:
         A.append("- 没有指定国家，报告里没有行业对比。")
+    if lang == "id":
+        A.append("- 这是印尼语版：文字由 Claude 起草，没有经过印尼语母语者审校。发给客户前请母语者通读一遍（第 2 节「需要确认」的条目也是自动生成的印尼语）。")
     A.append("- 不写客户名以外的任何出借方名称；样例跑出的报告对外一律叫「样例数据」。")
     A.append("- 价格页：" + ("已含首期服务价格（每月 1,500 美元，3 个月）。不想写价格就加 --no-price 重跑。" if not args.no_price else "已去掉价格（--no-price）。"))
     A += ["", "## 自动起草的建议（按得分排序）", ""]
@@ -1256,7 +1447,7 @@ def build(args):
     if not args.no_pdf:
         import lenty_md2pdf as md2pdf
         md2pdf.render(out / f"{stem}.md", out / f"{stem}.pdf", lang=lang,
-                      title=tr(lang, "title"), footer=f"Lenty AI · {args.client} · " + ("Confidential" if lang == "en" else "保密"))
+                      title=tr(lang, "title"), footer=f"Lenty AI · {args.client} · " + {"en": "Confidential", "zh": "保密", "id": "Rahasia"}[lang])
     return out / f"{stem}.md"
 
 def main(argv=None):
@@ -1271,7 +1462,8 @@ def main(argv=None):
     ap.add_argument("--client", default="Sample lender (sample data)")
     ap.add_argument("--country", choices=["ID", "PH", "MY"], help="benchmark country (see benchmarks.json)")
     ap.add_argument("--currency", default="")
-    ap.add_argument("--lang", default="both", choices=["both", "en", "zh"], help="report language; default both (zh + en)")
+    ap.add_argument("--lang", default="both", help="report language(s): zh, en, id, a comma list such as en,id, "
+                                                    "both (zh + en, the default) or all (zh + en + id)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--min-n", type=int, default=30)
     ap.add_argument("--fpd-days", type=int, default=30)
@@ -1286,7 +1478,9 @@ def main(argv=None):
                          "whether the regulator's P2P flag line applies")
     a = ap.parse_args(argv)
     sys.path.insert(0, str(HERE))
-    langs = ["zh", "en"] if a.lang == "both" else [a.lang]
+    langs = {"both": ["zh", "en"], "all": ["zh", "en", "id"]}.get(a.lang) or [x.strip() for x in a.lang.split(",") if x.strip()]
+    if not langs or any(x not in ("zh", "en", "id") for x in langs):
+        ap.error("--lang takes zh, en, id, a comma list of them, both or all")
     jobs = []  # (lang, onboard_dir)
     if a.loans or a.data:
         files = []
@@ -1295,7 +1489,7 @@ def main(argv=None):
                 files += [flag] + list(v)
         for lg in langs:
             od = Path(a.out) / ("data" if len(langs) == 1 else f"data-{lg}")
-            cmd = [sys.executable, "-I", str(ONBOARD)] + files + ["--out", str(od), "--lang", lg, "--no-charts", "--writeoff-dpd", str(a.writeoff_dpd)] + ([] if "--country" in a.onboard_args or not a.country else ["--country", a.country]) + a.onboard_args
+            cmd = [sys.executable, "-I", str(ONBOARD)] + files + ["--out", str(od), "--lang", lg, "--no-charts", "--writeoff-dpd", str(a.writeoff_dpd)] + ([] if "--country" in a.onboard_args or not a.country else ["--country", a.country]) + ([] if "--kol-scheme" in a.onboard_args or a.lender_type not in KOL_SCHEMES else ["--kol-scheme", a.lender_type]) + a.onboard_args
             rc = subprocess.run(cmd).returncode
             if rc not in (0,):
                 print(f"lenty_onboard.py exit {rc}: fix the data issues in {od}/report.md first", file=sys.stderr)
@@ -1320,6 +1514,8 @@ def main(argv=None):
         b.lang, b.onboard_dir = lg, od
         if lg == "zh" and b.client == "Sample lender (sample data)":
             b.client = "样例出借方（样例数据）"
+        if lg == "id" and b.client == "Sample lender (sample data)":
+            b.client = "Pemberi pinjaman contoh (data sampel)"
         p = build(b)
         print("report:", p)
     return 0 if jobs else 2
@@ -1330,6 +1526,8 @@ def onboard_lang(d):
         c = json.loads((d / "checks.json").read_text())
     except Exception:
         return "en"
+    if c.get("lang") in ("zh", "en", "id"):
+        return c["lang"]
     txt = " ".join(i.get("text", "") for i in c.get("issues", [])) + " ".join(c.get("notes", []))
     return "zh" if any("\u4e00" <= ch <= "\u9fff" for ch in txt) else "en"
 

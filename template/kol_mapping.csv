@@ -1,9 +1,16 @@
 scheme,kol,name_id,name_en,dpd_from,dpd_to,rep_dpd,note
-bank,1,Lancar,Current,0,0,0,"OJK asset quality for banks and multifinance (same day bands): Kol 1-5"
+bank,1,Lancar,Current,0,0,0,"Commercial banks: POJK 40/POJK.03/2019 (19 Dec 2019), Lampiran, criterion 'ketepatan pembayaran'. Checked 2026-12-23"
 bank,2,Dalam Perhatian Khusus,Special mention,1,90,1,"Band 1-90 days cannot be split; counted at its lower bound (1-30 bucket). Change rep_dpd if the client says most DPK is past 30 days"
 bank,3,Kurang Lancar,Substandard,91,120,91,
 bank,4,Diragukan,Doubtful,121,180,121,
 bank,5,Macet,Loss,181,,181,
-p2p,1,Lancar,Current,0,30,0,"P2P lending (LPBBTI) funding quality: three grades. Day bands to confirm with the client against the current SEOJK on LPBBTI"
-p2p,2,Dalam Perhatian Khusus,Special mention,31,90,31,
-p2p,3,Macet,Loss,91,,91,
+multifinance,1,Lancar,Current,0,10,0,"Multifinance (perusahaan pembiayaan): POJK 35/POJK.05/2018 Pasal 92 ayat (3); Lancar allows up to 10 days late. POJK 46/2024 amended parts of POJK 35/2018: confirm with the client. Checked 2026-12-23"
+multifinance,2,Dalam Perhatian Khusus,Special mention,11,90,11,"Band 11-90 days cannot be split; counted at its lower bound (1-30 bucket). Change rep_dpd if the client says most DPK is past 30 days"
+multifinance,3,Kurang Lancar,Substandard,91,120,91,
+multifinance,4,Diragukan,Doubtful,121,180,121,
+multifinance,5,Macet,Loss,181,,181,
+p2p,1,Lancar,Current,0,0,0,"P2P lending (LPBBTI) funding quality, five grades: SEOJK 19/SEOJK.06/2025 (31 Jul 2025) Romawi XVI angka 3, same bands as the revoked SEOJK 19/SEOJK.06/2023. Lancar = no late payment. Checked 2026-12-23"
+p2p,2,Dalam Perhatian Khusus,Special mention,1,30,1,
+p2p,3,Kurang Lancar,Substandard,31,60,31,
+p2p,4,Diragukan,Doubtful,61,90,61,
+p2p,5,Macet,Loss,91,,91,"Over 90 days; this is the TWP90 numerator (TKB90 = 100% - TWP90)"

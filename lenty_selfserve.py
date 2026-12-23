@@ -4,7 +4,7 @@
 Everything runs locally (in your Claude sandbox, laptop or server). Nothing in this kit sends data anywhere:
 it reads your files, writes the report to --out and stops.
 
-  python3 -I lenty_selfserve.py LOANS.xlsx [REPAYMENTS.csv ...] --country ID|PH|MY [--lang en|zh|both] [--out lenty-report]
+  python3 -I lenty_selfserve.py LOANS.xlsx [REPAYMENTS.csv ...] --country ID|PH|MY [--lang en|zh|id|both] [--out lenty-report]
 
 Give every file you have (loan list, repayment schedule or history, monthly status, collections ledger);
 the kit works out what each file is. Column names in English, Indonesian, Malay or Tagalog are recognised.
@@ -39,7 +39,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="+", help="your loan files (CSV or Excel), any number")
     ap.add_argument("--country", choices=["ID", "PH", "MY"], help="for the industry comparison")
-    ap.add_argument("--lang", default="en", choices=["en", "zh", "both"])
+    ap.add_argument("--lang", default="en", choices=["en", "zh", "id", "both"])
     ap.add_argument("--out", default="lenty-report")
     ap.add_argument("--currency", default="")
     ap.add_argument("--lender-type", default="unknown", choices=["p2p", "multifinance", "bank", "coop", "other", "unknown"],
@@ -66,7 +66,7 @@ def main(argv=None):
                   "Set LENTY_CJK_FONT to a .ttf/.ttc font file to get it.", flush=True)
             pdf = False if lang == "zh" else pdf
 
-    client = a.client or ("自助诊断" if lang == "zh" else "Self-serve diagnostic")
+    client = a.client or ("自助诊断" if lang == "zh" else "Diagnostik mandiri" if lang == "id" else "Self-serve diagnostic")
     cmd = [sys.executable, "-I", str(HERE / "report" / "diagnostic_report.py"), "--data", *a.files,
            "--lang", lang, "--out", a.out, "--client", client, "--no-price", "--selfserve"]
     if a.country:
@@ -93,6 +93,8 @@ def main(argv=None):
         checks = sorted(out.glob("data*/report.md"))
         if checks:
             print(f"Data checks (what was recognised, anything to confirm): {checks[0]}")
+        print("To share with Lenty or anyone else: the diagnostic-report files, data*/report.md and tables/ hold aggregates only."
+              " The data*/*.csv files are loan-level: keep them where they are.")
         return 0
     checks = sorted(out.glob("data*/report.md"))
     if checks:

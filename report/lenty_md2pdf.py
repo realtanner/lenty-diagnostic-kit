@@ -1,6 +1,6 @@
 """Small Markdown-to-PDF renderer for Lenty reports (reportlab). Handles the subset the report uses:
 # / ## / ### headings, paragraphs, **bold**, *italic line*, - bullets, 1. numbered items, | tables |,
-![alt](image.png), and <!-- pagebreak -->. Chinese uses WenQuanYi Zen Hei when available."""
+![alt](image.png), and <!-- pagebreak -->. Chinese uses WenQuanYi Zen Hei when available; Indonesian uses the English fonts."""
 import os, re
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -24,6 +24,8 @@ FONTS = {
                             "/Library/Fonts/Arial Unicode.ttf",
                             "C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/simhei.ttf"] if f],
 }
+FONTS["id"] = FONTS["en"]   # Indonesian: Latin script, same fonts as English
+
 
 def cjk_font_available():
     return any(os.path.exists(reg) for reg, _ in FONTS["zh"])
@@ -93,6 +95,19 @@ def render(md_path, pdf_path, lang="en", title="Report", footer="Lenty AI"):
             lens = [max(7, min(max(bd, (hd + 1) // 2), 60)) for bd, hd in zip(body, head)]
             tot = sum(lens)
             widths = [W * x / tot for x in lens]
+            if lang == "id":   # Indonesian headers are long single words ("Pinjaman", "Nominal"): don't split words or numbers
+                def _need(c):
+                    hw = [pdfmetrics.stringWidth(x, B, 7.8) for x in re.split(r"\s+", rows[0][c].replace("**", "")) if x]
+                    bw = [pdfmetrics.stringWidth(x, B if "**" in r[c] else R, 7.8) for r in rows[1:] if c < len(r)
+                          for x in re.split(r"\s+", r[c].replace("**", "")) if x]
+                    return max(hw + bw + [0]) + 14   # + cell padding 6 + 6
+                need = [_need(c) for c in range(ncol)]
+                short = sum(max(n - w_, 0) for n, w_ in zip(need, widths))
+                slack = [max(w_ - n, 0) for w_, n in zip(widths, need)]
+                if short > 0 and sum(slack) >= short:
+                    widths = [max(w_, n) - (short * sl / sum(slack)) for w_, n, sl in zip(widths, need, slack)]
+                elif short > 0:     # too many columns to fit every word: share the width in proportion to need
+                    widths = [W * n / sum(need) for n in need]
             data = [[Paragraph(inline(c), st["th" if r == 0 else "td"]) for c in row] + [""] * (ncol - len(row))
                     for r, row in enumerate(rows)]
             t = Table(data, colWidths=widths, repeatRows=1)
@@ -106,7 +121,7 @@ def render(md_path, pdf_path, lang="en", title="Report", footer="Lenty AI"):
             f = l.rsplit("](", 1)[1].rstrip().rstrip(")")
             p = md_path.parent / f
             iw, ih = ImageReader(str(p)).getSize()
-            w = W * 0.82
+            w = W * (0.76 if lang == "id" else 0.82)   # Indonesian text runs longer; keeps each section on its page
             flow.append(KeepTogether([Image(str(p), width=w, height=w * ih / iw), Spacer(1, 6)]))
         elif l.startswith("- "):
             flow.append(Paragraph(inline(l[2:]), st["li"], bulletText="•"))

@@ -174,6 +174,13 @@ M.update({
  "total_rows": ("跳过了 {n} 行合计/小计行和没有贷款编号的空行。", "Skipped {n} total/subtotal rows and rows without a loan ID."),
  "id_by_values": ("{file} 没有明显的贷款编号列，按取值判断「{col}」是贷款编号（{pct} 的值能在放款表里找到）。",
                   "{file} has no obvious loan ID column; '{col}' was taken as the loan ID because {pct} of its values match the loans file."),
+ "rekening_id": ("{file} 里的「{col}」按贷款账号（koperasi 常见叫法）读成贷款编号，没有当成个人信息丢弃。如果它其实是借款人的银行账号，请告诉我们。",
+                 "In {file}, '{col}' was read as the loan account number (the usual koperasi name) and used as the loan ID, not dropped as personal data. If it is the borrower's bank account instead, tell us."),
+ "context_map": ("{file} 是收款记录（有付款日期、没有应还日期），所以这些列按「实收」读：{pairs}。", "{file} is a payment record (payment dates, no due dates), so these columns were read as amounts paid: {pairs}."),
+ "term_count": ("「{col}」是期数，每笔贷款的期限按它的还款频率换算（周 / 月等）。", "'{col}' counts installments; each loan's term follows its repayment frequency (weekly, monthly ...)."),
+ "rate_over_term": ("有 {n} 笔贷款的利率写的是整期利率（如「20% flat (24 linggo)」），已按期限摊成月利率。", "{n} loans state the rate for the whole term (e.g. '20% flat (24 linggo)'); spread over the term as a monthly rate."),
+ "lender_guess_coop": ("列名里有「anggota / koperasi / simpanan」这类词，按合作社（koperasi）处理，行业对比也按合作社口径。不对的话用 --lender-type 重跑。",
+                       "Column names use cooperative words (anggota / koperasi / simpanan), so the lender is treated as a cooperative (koperasi), including for the industry comparison. If that is wrong, rerun with --lender-type."),
  "fuzzy_map": ("{file} 里这些列是按近似名称认出来的，请扫一眼对不对：{pairs}。", "These columns in {file} were matched by similar names; please check: {pairs}."),
  "loans_missing": ("找不到放款表（每笔贷款一行：贷款编号、放款日期、放款金额）。{detail}", "No loan table found (one row per loan: loan ID, disbursement date, amount). {detail}"),
  "no_history": ("只有放款信息，没有还款记录，也没有贷款当前状态，算不了逾期。下面两样给一样就能开始：\n"
@@ -191,6 +198,11 @@ M.update({
                  "Data path: loan list + collections ledger, no repayment schedule; the schedule was reconstructed (see the assumption under CONFIRM). Delinquency, vintage curves, FPD and roll rates all use it."),
  "ledger_assume": ("没有还款计划，我们按等额（flat）分期反推：每期本金 = 放款金额 ÷ 期数，{how}；应还日 = 放款日之后每月同一天（按周的产品每 7 天，按天的短期产品到期一次还清；有还款频率列写明半月、双周、按周或按天的，按那个间隔）。收款先冲最早一期的利息、再冲本金；一笔付清剩余本金的算提前结清。逾期天数都按这个反推的计划算，和你方真实计划不同的地方会有偏差，请确认还款方式。",
                    "There is no repayment schedule, so we rebuilt one assuming flat installments: principal per installment = amount / number of installments, {how}; due on the disbursement day of each following month (weekly products every 7 days; short daily products as one bullet; where a payment-frequency column says semi-monthly, bi-weekly, weekly or daily, at that spacing). Collections pay the oldest installment's interest first, then principal; one payment covering all remaining principal is treated as an early payoff. Days past due all come from this implied schedule and will be off where your real schedule differs; please confirm how your loans are repaid."),
+ "ledger_how_declining": ("每期利息 = 剩余本金 × 每期利率（「{col}」写的是递减/按余额计息）", "interest per installment = remaining principal × the rate per period ('{col}' says interest runs on the declining balance)"),
+ "ledger_by_inst": ("收款流水写了每笔收款对应第几期，所以先冲那一期，剩下的再冲最早未还的一期。", "The collections ledger says which installment each collection is for, so it pays that installment first and anything left goes to the oldest unpaid one."),
+ "ledger_split": ("收款流水分开写了本金和利息，所以本金按实收本金冲到最早一期，利息单独冲；一期的本金收齐就算这一期已还。", "The collections ledger splits principal and interest, so principal paid goes to the oldest installment's principal and interest separately; an installment counts as paid once its principal is in."),
+ "fee_in_amount": ("「{col}」里的收款金额包含了「{fee}」（滞纳金/罚息），计算还款时已先扣掉；判断依据：扣掉后 {pct} 的带罚息收款正好等于这笔贷款平时的每期金额。",
+                   "The amounts in '{col}' include '{fee}' (late charges); it was taken out before applying payments, because after taking it out {pct} of those payments equal the loan's usual installment."),
  "ledger_how_rate": ("每期利息 = 放款金额 × 年利率 × 期限（年）÷ 期数", "interest per installment = amount × annual rate × term in years / number of installments"),
  "ledger_how_norate": ("没有利率，按前置费用（如有）摊到各期，否则只算本金", "with no rate, the upfront fee (if any) is spread over the installments, otherwise principal only"),
  "ledger_how_payments": ("每期应还额取这笔贷款最常见的收款金额（没有可用的利率），多出本金的部分算利息", "the installment is each loan's typical collection (no usable rate); what exceeds principal counts as interest"),
@@ -241,7 +253,199 @@ M.update({
  "num_bad_ex": ("例如：{vals}", "e.g. {vals}"),
 })
 
+# Indonesian (Bahasa Indonesia) texts for --lang id. Keys missing here fall back to English.
+# Terms follow Lenty's Indonesian materials (sample report, data template, data security note).
+M_ID = {
+ "title": "Laporan penerimaan data",
+ "ready": "Analisis bisa dimulai. Poin di bawah adalah definisi yang perlu dikonfirmasi; tidak menghambat mulai.",
+ "not_ready": "Analisis belum bisa dimulai: selesaikan dulu poin bertanda WAJIB.",
+ "must": "WAJIB", "confirm": "MOHON KONFIRMASI", "fyi": "INFO",
+ "missing_req": "{file} tidak memiliki kolom wajib '{field}' ({en}). {near}Tambahkan kolom ini, atau beri tahu kami kolom mana yang dimaksud.",
+ "pii_dropped": "Kolom '{cols}' di {file} tampak berisi data pribadi dan dibuang dari semua output. Beri tahu kami jika ini keliru.",
+ "unmapped": "Kolom berikut di {file} tidak dipakai: {cols}. Jika salah satunya adalah kolom yang kami perlukan, beri tahu kami.",
+ "dup_key": "{file} memiliki {n} nilai {key} ganda; setiap nilai hanya boleh muncul sekali.",
+ "bad_dates": "{n} nilai ({pct}) di {file}.{field} bukan tanggal.",
+ "bad_nums": "{n} nilai ({pct}) di {file}.{field} bukan angka.",
+ "date_fmt": "{file}.{field} dibaca sebagai {fmt}.",
+ "date_ambig": "Hari dan bulan di {file}.{field} tidak bisa dibedakan; dibaca sebagai {use}. Mohon konfirmasi.",
+ "num_fmt_id": "{file}.{field} memakai titik untuk ribuan dan koma untuk desimal; dibaca dengan cara itu.",
+ "nonpos_amt": "{n} pinjaman bernominal nol atau negatif dan dikeluarkan.",
+ "rate_unit": "Satuan bunga dianggap {unit} ({how}); dikonversi ke % per tahun (sederhana: per bulan × 12, per hari × 365).",
+ "rate_unit_unclear": "Satuan bunga tidak bisa ditentukan: cicilan pertama menyiratkan {impl:.1f}% per tahun, yang tidak cocok dengan satuan mana pun di kolom bunga. Sementara dianggap % per tahun; mohon konfirmasi.",
+ "rate_vs_impl": "Cicilan pertama menyiratkan median {impl:.1f}% per tahun; median bunga kontrak {rate:.1f}%.",
+ "term_unit": "Tenor dianggap dalam satuan {unit} ({how}).",
+ "freq": "Frekuensi cicilan: {freq} (median jarak {gap:.0f} hari).",
+ "freq_note": "Bukan bulanan. MOB tetap dihitung per bulan kalender dan FPD dari tanggal jatuh tempo pertama; sampaikan hal ini saat membaca hasil.",
+ "amount_scale": "Median nominal pinjaman {med:,.0f}. Jika mata uangnya rupiah, angka ini mungkin dalam ribuan; mohon konfirmasi (perbaiki dengan --amount-scale 1000).",
+ "asof": "Tanggal data dianggap {d} ({how}). Tabel bulanan dihitung sampai {e}.",
+ "asof_guess": "Tanggal data ditebak dari tanggal bayar terakhir; mohon beri tahu tanggal penarikan data yang tepat.",
+ "orphan_rep": "{n} pinjaman di file angsuran tidak ada di file pinjaman; diabaikan.",
+ "no_rep": "{n} pinjaman ({pct}) tidak punya baris angsuran dan dikeluarkan; mohon tambahkan jadwal angsurannya.",
+ "no_first": "{n} pinjaman tidak punya cicilan ke-1; FPD tidak menghitung pinjaman ini.",
+ "gaps": "{n} pinjaman memiliki nomor cicilan yang tidak berurutan.",
+ "sched_mismatch": "{n} pinjaman ({pct}) memiliki total pokok terjadwal yang berbeda lebih dari 1% dari nominal pinjaman (median rasio {ratio:.3f}). Nominal mungkin sudah dipotong biaya, atau jadwal memuat biaya. Mohon konfirmasi.",
+ "due_before_orig": "{n} cicilan jatuh tempo sebelum pinjaman dicairkan.",
+ "paid_before_orig": "{n} pembayaran bertanggal sebelum pencairan; dihitung pada bulan pencairan.",
+ "paid_after_asof": "{n} pembayaran bertanggal setelah tanggal data; dianggap belum dibayar.",
+ "paid_no_date": "{n} cicilan menunjukkan pokok dibayar tanpa tanggal bayar; dianggap belum dibayar. Mohon lengkapi tanggalnya.",
+ "partial": "{n} cicilan dibayar sebagian. Menurut aturan Lenty, cicilan ini tetap dianggap belum lunas dan keterlambatannya terus dihitung.",
+ "overpaid": "{n} cicilan menunjukkan pokok dibayar lebih besar dari tagihan (kemungkinan pelunasan dipercepat dicatat pada satu cicilan).",
+ "unpaid_marker": "Tanggal bayar untuk cicilan yang belum dibayar ditulis sebagai: {vals}; semuanya dianggap kosong.",
+ "writeoff": "Aturan hapus buku: {rule}. Saldo yang dihapus buku tetap di DPD180+; uang yang masuk sesudahnya dihitung sebagai pemulihan.",
+ "writeoff_dpd": "dihapus buku pada akhir bulan pertama dengan DPD di atas {d}",
+ "writeoff_date": "tanggal hapus buku dari data Anda",
+ "late_loans": "{n} pinjaman dicairkan setelah bulan penuh terakhir dan belum punya baris bulanan.",
+ "snapshot_agree": "Posisi akhir bulan vs hasil hitung ulang dari angsuran: saldo sama pada {bal} baris, kelompok DPD sama pada {bkt}.",
+ "snapshot_agree_ledger": "Pembayaran masuk dialokasikan ke cicilan tertua lebih dulu, sehingga peminjam yang membayar satu cicilan terlambat lalu terus membayar tepat waktu tampak tertunggak hanya pada cicilan terakhir; jika tabel status Anda menghitung keterlambatan tiap cicilan secara terpisah, kelompok DPD akan berbeda. Beri tahu kami jika tabel status yang harus dipakai.",
+ "snapshot_kol": "Posisi akhir bulan hanya berisi kolektibilitas, tanpa hari keterlambatan; dikonversi dengan ketentuan {scheme}. Mohon konfirmasi.",
+ "markup_check": "Cek mandiri pada MOB{mob}: 12 × Markup / Durasi = {impl:.1f}% vs bunga kontrak tertimbang {rate:.1f}%. {verdict}",
+ "markup_ok": "Berdekatan; saldo dan bunga tampak konsisten.",
+ "markup_flat": "Bunga kontrak bersifat flat (bunga sama setiap cicilan); sebagai bunga efektif sekitar {eff:.1f}%. Angka hasil hitung berada di antara keduanya (gagal bayar menurunkannya), jadi saldo dan bunga tampak konsisten.",
+ "markup_bad": "Selisihnya jauh; periksa kolom saldo atau bunga dibayar.",
+ "small_cells": "Sel dengan kurang dari 30 pinjaman tidak ditampilkan.",
+ "near": "Kolom yang paling mirip adalah {cols}, tetapi kami belum yakin. ",
+ "unreadable": "{file} tidak bisa dibaca ({err}). Mohon simpan sebagai xlsx atau csv lalu kirim lagi.",
+ "hdr_scale": "Nama kolom '{col}' menyebut nominal dalam ribuan atau jutaan, jadi semua nilainya dikalikan {n}. Jika keliru, jalankan ulang dengan --amount-scale 1.",
+ "sci_ids": "{pct} ID pinjaman di {file} berbentuk seperti 1.23E+11: Excel mengubah ID panjang menjadi angka, sehingga tidak lagi cocok dengan file lain. Mohon ekspor kolom ID sebagai teks (atau pakai CSV langsung dari sistem, tanpa dibuka dan disimpan ulang di Excel).",
+ "ids_aligned": "ID pinjaman di data {file} ditulis berbeda dari daftar pinjaman ({how}, misalnya {ex}); {n} pinjaman dicocokkan setelah perbedaan itu diabaikan. Mohon konfirmasi bahwa ID-nya sama.",
+ "wide_tracker": "{file} memiliki satu blok kolom per cicilan ({cols}, sampai {n} cicilan); diubah menjadi satu baris per cicilan sebelum dibaca.",
+ "due_split": "Jadwal hanya berisi total tagihan per cicilan ({col}): pokok per cicilan diambil dari nominal pinjaman ÷ jumlah cicilan, sisanya sebagai bunga.",
+ "country_guess": "Negara tidak disebutkan; nominal dan nama kolom menunjukkan {c} (dipakai untuk tanggal yang ambigu dan perbandingan industri). Jika keliru, jalankan ulang dengan --country.",
+ "term_mixed": "Tenor memakai satuan yang berbeda-beda; setiap pinjaman memakai satuannya sendiri: {mix}.",
+ "cancelled": "{n} pinjaman berstatus batal atau ditolak ({vals}); dianggap tidak pernah dicairkan dan dikeluarkan.",
+ "open_only": "Daftar status ini tampaknya hanya memuat pinjaman yang masih berjalan (tidak ada yang lunas), padahal sebagian vintage sudah melewati tenornya: pinjaman yang sudah lunas tidak ada, sehingga vintage lama tampak lebih buruk dan jumlah pinjamannya lebih sedikit. Mohon kirim daftar pinjaman lengkap termasuk yang sudah lunas, atau riwayat status bulanan.",
+ "tenure_flag": "Nasabah baru atau ulang diambil dari kolom ya/tidak '{col}', ditafsirkan dari namanya sebagai: ya = {yes}. Beri tahu kami jika terbalik.",
+ "tenure_new": "nasabah baru", "tenure_repeat": "nasabah ulang",
+ "seg_cols": "Kolom daftar pinjaman ini juga dipakai untuk membandingkan pinjaman: {cols}.",
+ "old_xls": "{file} adalah file Excel lama (.xls). Untuk membacanya perlu paket Python xlrd (pip install xlrd), atau simpan sebagai .xlsx di Excel lalu jalankan lagi.",
+ "no_tables": "Tidak ditemukan tabel data.",
+ "no_loans_left": "Tidak ada pinjaman yang bisa dipakai setelah pemeriksaan ({why}). Mohon periksa apakah ID pinjaman sama di semua file.",
+ "paydate_by_values": "{file} tidak punya kolom tanggal bayar yang jelas; '{col}' diambil sebagai tanggal bayar berdasarkan isinya.",
+ "sheets_same": "{file} ({n} sheet dengan kolom yang sama)",
+ "paid_split": "File angsuran hanya berisi satu total dibayar per cicilan ({col}), tidak terpisah antara pokok dan bunga: dipisah dengan bunga lebih dulu, lalu pokok; kelebihan di atas tagihan cicilan (denda, biaya) tidak dihitung.",
+ "paid_status": "File angsuran tidak berisi nominal dibayar; cicilan berstatus {vals} dianggap lunas (tanggal bayar dari {pd}).",
+ "arrears_months": "Tabel status tidak berisi hari keterlambatan, jadi jumlah bulan tunggakan ({col}) dikonversi: tunggakan k bulan dihitung 30×k−15 hari, yang jatuh di kelompok 30 hari yang benar. Kelompoknya tepat; jumlah harinya perkiraan.",
+ "bal_interest": "{n} pinjaman ({pct}) pertama kali muncul dengan saldo ({col}) di atas nominal pinjaman, median {ratio:.2f}x nominal, yang cocok dengan pokok ditambah bunga kontrak ({exp:.2f}x): kolom ini adalah total piutang termasuk bunga yang belum jatuh tempo, bukan sisa pokok. Sudah dikonversi ke pokok dengan dasar flat (saldo ÷ (1 + bunga per tahun × tenor)). Mohon konfirmasi.",
+ "bal_over": "{n} pinjaman ({pct}) pertama kali muncul dengan saldo ({col}) di atas nominal pinjaman (median {ratio:.2f}x). Saldo mungkin memuat bunga, biaya atau denda, sehingga rasio keterlambatan terlihat lebih tinggi; mohon konfirmasi isi kolom ini.",
+ "freq_col": "Frekuensi pembayaran diambil dari '{col}': {freq}.",
+ "aging_used": "{file} adalah laporan umur piutang (aging) format lebar: saldo setiap pinjaman ada di kolom kelompok keterlambatannya ({cols}); dibaca sebagai status terkini per {d}.",
+ "aging_unused": "{file} adalah laporan umur piutang (aging); yang dipakai adalah riwayat pembayaran masuk, dan laporan aging hanya untuk cek silang: porsi saldo DPD30+ {a} di laporan aging vs {b} hasil hitung ulang dari pembayaran masuk pada akhir bulan yang sama.",
+ "table_skipped": "{file} tidak tampak seperti tabel pinjaman, angsuran, atau status (kolom: {cols}); tidak dipakai.",
+ "header_row": "{file}: {n} baris judul di atas header dilewati.",
+ "header_rows_many": "{n} tabel memiliki baris judul di atas header; dilewati.",
+ "encoding": "{file} bukan UTF-8; dibaca sebagai {enc}.",
+ "total_rows": "{n} baris total/subtotal dan baris tanpa ID pinjaman dilewati.",
+ "id_by_values": "{file} tidak punya kolom ID pinjaman yang jelas; '{col}' diambil sebagai ID pinjaman karena {pct} nilainya cocok dengan file pinjaman.",
+ "fuzzy_map": "Kolom berikut di {file} dicocokkan berdasarkan nama yang mirip; mohon periksa: {pairs}.",
+ "loans_missing": "Tabel pinjaman tidak ditemukan (satu baris per pinjaman: ID pinjaman, tanggal pencairan, nominal). {detail}",
+ "no_history": ("Kami punya data pinjaman tetapi tidak ada riwayat angsuran maupun status pinjaman terkini, jadi keterlambatan tidak bisa diukur. Salah satu dari dua ini sudah cukup untuk mulai:\n"
+                "  1) rincian angsuran: satu baris per cicilan berisi cicilan ke-, tanggal jatuh tempo, pokok/bunga tagihan, tanggal bayar, pokok/bunga dibayar (paling baik);\n"
+                "  2) status pinjaman terkini: hari keterlambatan atau status (lancar / terlambat sekian hari / lunas / dihapus buku) per pinjaman, sebaiknya dengan sisa pokok; riwayat status bulanan lebih baik lagi."),
+ "rep_missing_field": "File angsuran tidak memiliki '{field}' ({en}). {near}",
+ "path_full": "Jalur data: riwayat angsuran lengkap. Semua diagnostik tersedia (kurva vintage, FPD, roll rate, imbal hasil).",
+ "path_snap": "Jalur data: tabel status bulanan ({n} bulan: {first} – {last}), tanpa riwayat per cicilan. Kurva vintage, kelompok DPD, dan roll rate tersedia; FPD tidak, {intx}.",
+ "path_ledger": "Jalur data: daftar pinjaman + catatan pembayaran masuk, tanpa jadwal angsuran; jadwalnya direkonstruksi (lihat asumsi di bawah MOHON KONFIRMASI). Keterlambatan, kurva vintage, FPD, dan roll rate semuanya memakai jadwal ini.",
+ "ledger_assume": "Tidak ada jadwal angsuran, jadi kami menyusunnya dengan asumsi cicilan flat (sama besar): pokok per cicilan = nominal / jumlah cicilan, {how}; jatuh tempo pada tanggal pencairan setiap bulan berikutnya (produk mingguan setiap 7 hari; produk harian jangka pendek dibayar sekaligus; jika ada kolom frekuensi pembayaran yang menyebut setengah bulanan, dua mingguan, mingguan, atau harian, mengikuti jarak itu). Pembayaran masuk melunasi bunga cicilan tertua lebih dulu, lalu pokoknya; satu pembayaran yang menutup seluruh sisa pokok dianggap pelunasan dipercepat. Semua hari keterlambatan berasal dari jadwal rekonstruksi ini dan akan meleset jika jadwal Anda yang sebenarnya berbeda; mohon konfirmasi cara pinjaman Anda dibayar.",
+ "ledger_how_rate": "bunga per cicilan = nominal × bunga per tahun × tenor dalam tahun / jumlah cicilan",
+ "ledger_how_norate": "tanpa bunga, biaya di muka (jika ada) dibagi ke semua cicilan, jika tidak hanya pokok",
+ "ledger_how_payments": "cicilan diambil dari pembayaran yang paling sering untuk tiap pinjaman (tidak ada bunga yang bisa dipakai); kelebihan di atas pokok dihitung sebagai bunga",
+ "ledger_check": "Cek mandiri: untuk {pct} dari {n} pinjaman dengan 3+ pembayaran masuk, pembayaran yang paling sering berselisih kurang dari 10% dari cicilan hasil rekonstruksi. Di bawah 70% berarti bunga atau cara pembayaran mungkin bukan flat; coba --ledger-install payments.",
+ "ledger_neg": "{n} baris catatan pembayaran bernilai nol atau negatif (koreksi/pengembalian); dikompensasikan dengan pembayaran pinjaman yang sama pada hari itu. Mohon konfirmasi cara mencatat koreksi.",
+ "ledger_nopay": "{n} pinjaman ({pct}) sama sekali tidak punya pembayaran masuk dan dianggap tidak pernah membayar. Jika catatannya belum lengkap, mohon kirim sisanya.",
+ "ledger_payoff": "{n} pembayaran dianggap pelunasan dipercepat.",
+ "ledger_excess": "{n} pinjaman menerima pembayaran lebih besar dari jadwal rekonstruksi; kelebihannya diabaikan (denda, biaya, bunga yang berbeda, atau pelunasan dipercepat atas sisa pokok yang lebih besar daripada yang tersirat dari jadwal flat).",
+ "ledger_noterm": "{n} pinjaman tidak punya tenor; dianggap dibayar sekaligus dalam satu bulan.",
+ "path_status": "Jalur data: hanya status pinjaman terkini (per {d}). Kami bisa menunjukkan keterlambatan terkini tiap vintage dan kelompok DPD hari ini; kurva vintage, FPD, dan roll rate memerlukan riwayat. Kirim rincian angsuran atau tabel status bulanan untuk gambaran lengkap.",
+ "int_yes": "imbal hasil memakai bunga yang diterima tiap bulan",
+ "int_no": "dan tanpa bunga yang diterima, imbal hasil dan margin bersih tidak bisa dihitung",
+ "snap_closed": "{n} pinjaman tidak lagi muncul di tabel status bulanan: {po} terlambat kurang dari 90 hari saat terakhir terlihat dan dianggap lunas; {wo} terlambat 90+ hari dan dianggap dihapus buku. Mohon konfirmasi bahwa tabel bulanan hanya memuat pinjaman yang masih berjalan.",
+ "snap_never": "{n} pinjaman tidak pernah muncul di tabel status padahal dicairkan setelah tabel pertama; dianggap lunas.",
+ "snap_before": "{n} pinjaman dicairkan sebelum tabel status pertama; kurvanya dimulai saat data dimulai.",
+ "snap_gaps": "Tabel status untuk bulan berikut tidak ada: {months}; tidak ada angka untuk bulan-bulan itu.",
+ "snap_absent": "{n} pinjaman tidak ada di tabel status; dianggap lunas. Mohon konfirmasi bahwa tabel itu hanya memuat pinjaman yang masih berjalan.",
+ "snap_dates": "Tanggal status diambil dari {how}.",
+ "snap_dates_sheet": "bulan di nama setiap sheet atau file",
+ "snap_dates_col": "kolom tanggal status",
+ "snap_dates_asof": "tanggal data (satu tanggal untuk semua baris)",
+ "status_unrec": "{n} baris ({pct}) di kolom status {file} memakai kata yang tidak kami kenali, misalnya {vals}. Mohon beri tahu berapa hari keterlambatan untuk masing-masing.",
+ "status_unknown_days": "{n} baris hanya menulis 'terlambat' tanpa jumlah hari; dihitung terlambat 1–30 hari, sehingga DPD30+ mungkin terlalu rendah.",
+ "status_scheme": "Status berupa kolektibilitas (Kol), dikonversi dengan tabel bawaan {scheme}; mohon konfirmasi: {table}. (Analis: tabel di template/kol_mapping.csv; berikan versi yang sudah dikonfirmasi klien dengan --kol-map.)",
+ "bal_est": "Tidak ada sisa pokok; diperkirakan dari jadwal cicilan anuitas (pinjaman yang terlambat dimundurkan sesuai bulan tunggakan). Mohon kirim sisa pokok jika memungkinkan.",
+ "term_plaus": "Tenor tidak bersatuan; dinilai sebagai {unit} dari nilainya (median {med:g}). Mohon konfirmasi.",
+ "term_vals": "satuan yang tertulis di nilai tenor, misalnya '{ex}'",
+ "rate_plaus": "Bunga tidak bersatuan dan tidak ada jadwal untuk mengeceknya; dinilai sebagai {unit} dari besarnya (median {med:g}). Mohon konfirmasi.",
+ "rate_vals": "satuan yang tertulis di nilai bunga",
+ "rate_hdr": "nama kolom",
+ "loan_opt_missing": "File pinjaman tidak memiliki '{field}'; jalur ini tetap bisa berjalan, tetapi {why}.",
+ "why_rate": "harga tidak bisa dianalisis",
+ "why_term": "hasil tidak bisa dipecah per tenor",
+ "int_missing": "File angsuran tidak memiliki kolom bunga ({f}); dianggap 0, jadi keterlambatan bisa dihitung tetapi imbal hasil dan margin tidak.",
+ "inst_derived": "Tidak ada kolom nomor cicilan; diberi nomor menurut urutan tanggal jatuh tempo di tiap pinjaman.",
+ "dup_same": "{n} baris berulang untuk pinjaman yang sama (beberapa sheet atau satu baris per cicilan) isinya sama; disimpan satu.",
+ "date_mixed": "{file}.{field} mencampur beberapa format tanggal: {fmt}; semuanya terbaca.",
+ "date_order_mixed": "{file}.{field} berisi nilai yang hanya cocok dengan hari/bulan/tahun dan nilai lain yang hanya cocok dengan bulan/hari/tahun; dibaca sesuai mayoritas ({use}). Mohon konfirmasi.",
+ "num_mult": "{n} nilai di {file}.{field} memakai satuan seperti jt/rb/k; sudah dikonversi.",
+ "num_bad_ex": "misalnya {vals}",
+}
+
+M_ID.update({
+ "rekening_id": "Di {file}, '{col}' dibaca sebagai nomor rekening pinjaman (sebutan umum di koperasi) dan dipakai sebagai ID pinjaman, tidak dibuang sebagai data pribadi. Jika sebenarnya itu rekening bank peminjam, beri tahu kami.",
+ "context_map": "{file} adalah catatan pembayaran (ada tanggal bayar, tanpa tanggal jatuh tempo), jadi kolom berikut dibaca sebagai nominal yang dibayar: {pairs}.",
+ "term_count": "'{col}' adalah jumlah cicilan; tenor setiap pinjaman mengikuti frekuensi pembayarannya (mingguan, bulanan ...).",
+ "rate_over_term": "{n} pinjaman mencantumkan bunga untuk seluruh tenor (misalnya '20% flat (24 linggo)'); dibagi rata sepanjang tenor menjadi bunga per bulan.",
+ "lender_guess_coop": "Nama kolom memakai istilah koperasi (anggota / koperasi / simpanan), jadi pemberi pinjaman diperlakukan sebagai koperasi, termasuk untuk perbandingan industri. Jika keliru, jalankan ulang dengan --lender-type.",
+ "ledger_how_declining": "bunga per cicilan = sisa pokok × bunga per periode ('{col}' menyebut bunga dihitung dari saldo menurun)",
+ "ledger_by_inst": "Catatan pembayaran menyebut cicilan ke berapa untuk tiap pembayaran, jadi pembayaran melunasi cicilan itu lebih dulu dan sisanya ke cicilan tertua yang belum dibayar.",
+ "ledger_split": "Catatan pembayaran memisahkan pokok dan bunga, jadi pokok dibayar masuk ke pokok cicilan tertua dan bunga dihitung terpisah; satu cicilan dianggap lunas setelah pokoknya masuk.",
+ "fee_in_amount": "Nominal di '{col}' sudah termasuk '{fee}' (denda keterlambatan); denda dikeluarkan dulu sebelum pembayaran dialokasikan, karena setelah dikeluarkan {pct} pembayaran itu sama persis dengan cicilan biasa pinjaman tersebut.",
+})
+
+# values passed into the texts: unit codes and the Chinese/English phrases the script builds inline
+VAL_ID = {
+    "months": "bulan", "weeks": "minggu", "days": "hari",
+    "annual_pct": "% per tahun", "annual_dec": "desimal per tahun", "monthly_pct": "% per bulan",
+    "monthly_dec": "desimal per bulan", "daily_pct": "% per hari", "daily_dec": "desimal per hari",
+    "D/M/Y": "hari/bulan/tahun", "M/D/Y": "bulan/hari/tahun", "Y-M-D": "tahun-bulan-hari",
+    "month-name": "nama bulan", "YYYYMMDD": "YYYYMMDD",
+    "monthly": "bulanan", "按月": "bulanan", "weekly": "mingguan", "按周": "mingguan", "bi-weekly": "dua mingguan",
+    "双周": "dua mingguan", "bullet": "sekaligus di akhir tenor", "一次性还本付息": "sekaligus di akhir tenor",
+    "--as-of": "--as-of", "命令行指定": "ditentukan saat menjalankan skrip",
+    "as_of_date column": "kolom tanggal data", "取自数据截止日字段": "kolom tanggal data",
+    "latest status date": "tanggal status terakhir", "取最新的状态日期": "tanggal status terakhir",
+    "latest date in the data": "tanggal terakhir di data", "取数据里最晚的日期": "tanggal terakhir di data",
+    "term_unit column": "kolom satuan tenor", "取自期限单位字段": "kolom satuan tenor",
+    "inferred from schedule length": "disimpulkan dari panjang jadwal angsuran", "按还款计划长度推断": "disimpulkan dari panjang jadwal angsuran",
+    "rate_unit column": "kolom satuan bunga", "取自利率单位字段": "kolom satuan bunga",
+    "matches first-installment interest": "cocok dengan bunga cicilan pertama", "和第一期利息反推的利率吻合": "cocok dengan bunga cicilan pertama",
+    "column name": "nama kolom", "列名提示": "nama kolom", "default": "bawaan", "默认": "bawaan",
+    "data date": "tanggal data", "数据日期": "tanggal data",
+    "status not recognised": "status tidak dikenali", "状态认不出来": "status tidak dikenali",
+    "no loan has repayment rows": "tidak ada pinjaman yang punya baris angsuran", "没有一笔贷款有还款记录": "tidak ada pinjaman yang punya baris angsuran",
+}
+import string as _string
+_ID_SWAP = str.maketrans({",": ".", ".": ","})
+_NUMSTR = re.compile(r"[-+]?\d{1,3}(,\d{3})*(\.\d+)?%?|[-+]?\d+\.\d+%?")
+
+class _IDFormatter(_string.Formatter):
+    """Indonesian number style in the texts: 1.234,5 (dot thousands, comma decimals); file and column names untouched."""
+    def format_field(self, value, spec):
+        out = super().format_field(value, spec)
+        if isinstance(value, (int, float, np.integer, np.floating)) and not isinstance(value, bool):
+            return out.translate(_ID_SWAP)
+        if isinstance(value, str) and _NUMSTR.fullmatch(value):
+            return value.translate(_ID_SWAP)          # pre-formatted figures such as pct() -> "3.4%"
+        return out
+
 def T(key, lang, **kw):
+    if lang == "id":
+        s = M_ID.get(key) or M[key][1]
+        kw = {k: VAL_ID.get(v, v) if isinstance(v, str) else v for k, v in kw.items()}
+        if isinstance(kw.get("fmt"), str):    # a mix of date formats: "D/M/Y + month-name (6,655), Y-M-D (120)"
+            f_ = kw["fmt"]
+            for code in ("D/M/Y", "M/D/Y", "Y-M-D", "month-name", "excel-serial"):
+                f_ = f_.replace(code, VAL_ID.get(code, {"excel-serial": "nomor seri Excel"}.get(code, code)))
+            kw["fmt"] = re.sub(r"\((\d[\d,]*)\)", lambda m_: "(" + m_.group(1).replace(",", ".") + ")", f_)
+        return _IDFormatter().format(s, **kw) if kw else s
     s = M[key][0 if lang == "zh" else 1]
     return s.format(**kw) if kw else s
 
@@ -266,7 +470,7 @@ _syn("rate", "rate kadar suku tingkat percent pct persen porsyento")
 _syn("term", "term tenor tenure tempoh jangka duration termino terms")
 _syn("id", "id no nr number nomor nombor num numero kode code ref reference akaun account acct rekening blg")
 _syn("contract", "contract kontrak akad agreement perjanjian kasunduan")
-_syn("installment", "installment instalment inst angsuran cicilan ansuran hulog hulugan amortization amortisation amort emi")
+_syn("installment", "installment instalment inst angs angsuran cicilan ansuran hulog hulugan amortization amortisation amort emi")
 _syn("seq", "ke ika sequence seq urutan")
 _syn("due", "due jatuh tempo matang takdang maturity schedule scheduled jadwal jadual sched tagihan")
 _syn("paid", "paid pmt pymt bayar dibayar bayaran pembayaran bayad binayad repaid repayment payment terbayar collected collection "
@@ -389,6 +593,7 @@ def unit_hint(col):
 def norm(s):
     s = str(s).strip().lower()
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+    s = s.replace("#", " no ")                     # "Loan #" = loan number, "Hulog #" = installment number
     s = re.sub(r"[^0-9a-z]+", "_", s)
     return s.strip("_")
 
@@ -674,6 +879,10 @@ def _num_one(v, style):
         return float(ip + fp) if thousands else float(ip + "." + fp)
     return float((ip or "0") + "." + fp)
 
+DECLINING_RE = r"menurun|declin|diminish|reducing|efektif|effective|anuitas|annuity|sliding|baki berkurang|bumababa"
+TERM_RATE_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*%[^0-9(]*\(?\s*(?:for|sa|selama|untuk|in)?\s*(\d+)\s*"
+                          r"(linggo|weeks?|wks?|minggu|bulan|months?|mos?|buwan|hari|days?|araw)\b")
+
 def parse_numbers(series, kind="amount", country=None):
     """Return (float series, n_bad, id_style, info). kind: amount | rate | count.
     Handles Rp/₱/RM prefixes, 'jt'/'rb'/'k' multipliers, (negatives), and per-column thousands/decimal style."""
@@ -698,10 +907,26 @@ def parse_numbers(series, kind="amount", country=None):
         num = vals.map(conv)
         out.loc[vals.index] = num.values
         return out, int(num.isna().sum()), False, info
-    cleaned = {u: _num_clean(u) for u in uniq}
+    over_term = {}
+    if kind == "rate":
+        # a rate for the whole term ("20% flat (24 linggo)", "15% for 3 months"): spread to a monthly rate
+        for u in uniq:
+            m = TERM_RATE_RE.search(u.lower())
+            if m:
+                x = float(m.group(1).replace(",", "."))
+                days = float(m.group(2)) * {"d": 1, "h": 1, "a": 1, "w": 7, "m": TERM_DAYS["months"], "l": 7, "b": TERM_DAYS["months"]}[m.group(3)[0]]
+                if days > 0:
+                    over_term[u] = round(x / (days / TERM_DAYS["months"]), 6)
+    cleaned = {u: _num_clean(u) for u in uniq if u not in over_term}
+    for u, x in over_term.items():
+        cleaned[u] = (f"{x}", False, 1)
+        info["units"]["monthly"] = info["units"].get("monthly", 0) + 1
+        info["over_term"] = info.get("over_term", 0) + int((vals == u).sum())
     if kind == "rate":
         for u in uniq:
             ul = u.lower()
+            if u in over_term:
+                continue
             for unit, pat in (("daily", r"hari|harian|day|daily|araw|/\s*d\b"), ("monthly", r"bulan|month|buwan|/\s*mo|\bp\.?m\b|flat"),
                               ("annual", r"tahun|year|annum|\bp\.?a\b|taon|setahun|/\s*yr")):
                 if re.search(pat, ul):
@@ -751,12 +976,14 @@ def load_kol(path):
 
 def kol_text(scheme, lang):
     names = ["正常", "1–30", "31–60", "61–90", "91–120", "121–150", "151–180", "180+"] if lang == "zh" else \
+            ["lancar", "1-30", "31-60", "61-90", "91-120", "121-150", "151-180", "180+"] if lang == "id" else \
             ["current", "1-30", "31-60", "61-90", "91-120", "121-150", "151-180", "180+"]
     out = []
     for r in KOL[scheme]["rows"]:
         band = (r["dpd_from"] if r["dpd_to"] == r["dpd_from"] else f"{r['dpd_from']}–{r['dpd_to']}") if r["dpd_to"] else f"{r['dpd_from']}+"
         b = names[int(bucket_of(np.array([float(r["rep_dpd"])]))[0])]
         out.append((f"Kol{r['kol']} {r['name_id']}（{band} 天）→ 按 {r['rep_dpd']} 天算，进「{b}」档") if lang == "zh" else
+                   (f"Kol{r['kol']} {r['name_id']} ({band} hari) -> dihitung {r['rep_dpd']} hari, kelompok {b}") if lang == "id" else
                    f"Kol{r['kol']} {r['name_id']} ({band} days) -> counted as {r['rep_dpd']} days, bucket {b}")
     return ("；" if lang == "zh" else "; ").join(out)
 
@@ -825,6 +1052,24 @@ NATID_RE = re.compile(r"^\d{16}$|^\d{6}-?\d{2}-?\d{4}$")   # NIK (16 digits), My
 
 def nonblank(s):
     return s[s.astype(str).str.strip() != ""]
+
+ROWNUM_HDR = re.compile(r"^(no|nr|num|bil|bilangan|sn|s_no|sl_no|row|row_no|urut|no_urut|nomor_urut|seq|blg|bilang)$")
+def is_method_col(series):
+    v = nonblank(series).astype(str).str.strip().str.lower()
+    return len(v) > 0 and v.str.contains(DECLINING_RE).mean() >= 0.8
+
+def is_row_number(series, header=""):
+    """A running row number ("No.", "Bil", "#"): whole numbers counting up by one from 0 or 1. Never a loan ID."""
+    if header and not ROWNUM_HDR.match(norm(header)):
+        return False
+    v = nonblank(series).astype(str).str.strip().head(2000)
+    if len(v) < 5 or not v.str.fullmatch(r"\d+(\.0+)?").all():
+        return False
+    x = v.astype(float).astype(int).reset_index(drop=True)
+    return x.iloc[0] in (0, 1) and (x.diff().dropna() == 1).mean() >= 0.95
+
+# koperasi and bank exports call the loan account "No. Rekening"; with bank words it is the borrower's bank account
+REKENING_HDR = re.compile(r"^(no_|nomor_|nmr_)?(rek|rekening|norek)(_pinjaman|_kredit|_pembiayaan)?$")
 
 def type_ok(series, fld):
     v = nonblank(series).head(400)
@@ -988,7 +1233,7 @@ def tenure_of(v, header=""):
 def term_unit_of(v):
     """Unit written in one term value ('25 minggu', '6 bulan', '30 days'), or None."""
     v = str(v).lower()
-    for unit, pat in (("days", r"hari|day|araw"), ("weeks", r"minggu|week|linggo|\bwk"), ("months", r"bulan|month|buwan|\bmos?\b|\bbln\b|\bbl\b")):
+    for unit, pat in (("days", r"hari|day|araw"), ("weeks", r"minggu|week|linggo|linggu|\bwk"), ("months", r"bulan|month|buwan|\bmos?\b|\bbln\b|\bbl\b")):
         if re.search(pat, v):
             return unit
     return None
@@ -1019,7 +1264,7 @@ def looks_names(series):
 FREQ_WORDS = [  # (pattern, label, days between installments; None = monthly calendar)
     (r"semi[\s-]*month|bi[\s-]*month(ly)?\b.*twice|twice a month|kinsenas|15th|setengah bulan|2x\s*sebulan|dua kali sebulan|separuh bulan", "semi-monthly", 365.25 / 24),
     (r"bi[\s-]*week|fortnight|2\s*minggu|dwi[\s-]*minggu|dua minggu|kada dalawang linggo|biweekly", "bi-weekly", 14),
-    (r"week|minggu|linggo|mingguan", "weekly", 7),
+    (r"week|minggu|linggo|linggu|mingguan", "weekly", 7),
     (r"daily|harian|hari|araw", "daily", 1),
     (r"bullet|lump|one[\s-]*time|sekaligus|sekali bayar", "bullet", None),
     (r"month|bulan|buwan|bulanan", "monthly", None),
@@ -1063,6 +1308,7 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
         for a in fld["aliases"]:
             c = by_norm.get(a)
             if c is not None and c not in used and nonblank(df[c]).shape[0] and \
+                    not (fld["field"] in ("loan_id", "customer_id") and is_row_number(df[c], c)) and \
                     ((fld["type"] != "date" and fld["field"] not in COUNT_LIMIT) or type_ok(df[c], fld)):
                 mapping[fld["field"]], how[fld["field"]], score[fld["field"]] = c, ("exact" if a == norm(fld["field"]) else "alias"), 1.0
                 used.add(c)
@@ -1079,14 +1325,54 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
             if c in used or c in pii_cols:
                 continue
             s = field_score(c, fld)
+            if fld["field"] == "loan_term" and "installment" in canon_tokens(c) and "origination_date" not in mapping:
+                continue          # "No. of installments" is a term only in a loan list; in a payment record it is the installment number
             if s >= 0.7 and not (fld["field"] in ("dpd", "arrears_months", "installment_number")
                                  and canon_tokens(c) & {"amount", "balance", "principal", "interest", "fee"}):
                 cands.append((s, fld["field"], c))
     for s, f, c in sorted(cands, key=lambda x: -x[0]):
         if f in mapping or c in used or not type_ok(df[c], byname[f]):
             continue
+        if f in ("loan_id", "customer_id") and is_row_number(df[c], c):
+            continue
         mapping[f], how[f], score[f] = c, "fuzzy", round(s, 2)
         used.add(c)
+    # "No. Rekening" with no other loan ID in the table: the loan account number, not personal data
+    if "loan_id" not in mapping:
+        rek = [c for c in cols if c in pii_cols and REKENING_HDR.match(norm(c)) and not looks_pii(df[c])
+               and nonblank(df[c]).shape[0]]
+        if len(rek) == 1:
+            mapping["loan_id"], how["loan_id"], score["loan_id"] = rek[0], "rekening", 0.9
+            used.add(rek[0]); pii_cols.discard(rek[0])
+    # a payment record (payment date, no due date or disbursement date): bare "Pokok", "Jasa/Bunga", "Jumlah", "Denda"
+    # are what was paid, not the loan's principal, rate or amount
+    if "payment_date" in mapping and not ({"due_date", "origination_date"} & set(mapping)):
+        bare = {"principal": "paid_principal", "interest": "paid_interest", "amount": "paid_amount", "penalty": "late_fee_paid"}
+        for c in cols:
+            if c in pii_cols:
+                continue
+            C = canon_tokens(c) - {"paid"}
+            if len(C) != 1 or next(iter(C)) not in bare:
+                continue
+            tgt = bare[next(iter(C))]
+            cur = next((f for f, cc in mapping.items() if cc == c), None)
+            if cur == tgt or tgt in mapping and mapping[tgt] != c:
+                continue
+            if cur not in (None, "due_principal", "due_interest", "due_amount", "interest_rate", "origination_amount", "fee_amount"):
+                continue
+            x = parse_numbers(nonblank(df[c]).head(400), "amount")[0]
+            if x.notna().mean() < 0.8:
+                continue
+            if cur:
+                mapping.pop(cur); how.pop(cur, None); score.pop(cur, None)
+            mapping[tgt], how[tgt], score[tgt] = c, "context", 0.85
+            used.add(c)
+    # a loan list (disbursement date, no payment date or installment number): a "total payable" or "paid" column is
+    # not a payment record
+    if "origination_date" in mapping and not ({"payment_date", "installment_number"} & set(mapping)):
+        for f in ("paid_amount", "paid_principal", "paid_interest"):
+            if how.get(f) == "fuzzy":
+                used.discard(mapping.pop(f)); how.pop(f); score.pop(f)
     # a fuzzy match only counts if its group also has another matched field
     for grp in ("loans", "repayments", "monthly_snapshot"):
         gf = [f for f in mapping if f != "loan_id" and grp in byname[f]["groups"]]
@@ -1109,7 +1395,8 @@ def table_groups(mp):
     g = set()
     if {"origination_date", "origination_amount"} <= has:
         g.add("loans")
-    if ({"installment_number", "due_date"} & has) and ({"payment_date", "paid_principal", "paid_interest", "due_principal"} & has):
+    if ("due_date" in has or ("installment_number" in has and {"due_principal", "due_amount", "due_interest"} & has)) and \
+            ({"payment_date", "paid_principal", "paid_interest", "due_principal"} & has):
         g.add("repayments")
     if {"dpd", "collectibility", "status"} & has:
         g.add("monthly_snapshot")
@@ -1324,8 +1611,14 @@ def reconstruct_schedule(lo, led, mode="auto", tol=0.01, rtol=0.01):
     from its typical collection instead. Collections are applied oldest installment first, interest before principal; a
     collection that covers all principal still owed (plus interest already due) closes the loan as an early payoff."""
     st = dict(payoff=0, neg=int((led["amount"] <= 0).sum()), no_pay=0, excess_loans=0, no_term=0, checked=0, match=0.0)
-    daily = led.groupby(["loan_id", "payment_date"], as_index=False)["amount"].sum()   # reversals net out on the day
+    split = "pp_" in led.columns and "pi_" in led.columns
+    sums = ["amount", "pp_", "pi_"] if split else ["amount"]
+    # the ledger names the installment each collection is for ("Angs. Ke", "Hulog #"): pay that one first
+    by_inst = "inst_" in led.columns and led["inst_"].notna().mean() >= 0.8
+    led = led.assign(inst_=led["inst_"].fillna(-1) if by_inst else -1)
+    daily = led.groupby(["loan_id", "payment_date", "inst_"], as_index=False)[sums].sum()   # reversals net out on the day
     daily = daily[daily["amount"] > 0]
+    st["split"], st["by_inst"] = split, by_inst
     pays = {k: g.sort_values("payment_date") for k, g in daily.groupby("loan_id")}
     has_rate = lo["interest_rate"].notna().mean() > 0.5
     use_pay = mode == "payments" or (mode == "auto" and not has_rate)
@@ -1359,6 +1652,11 @@ def reconstruct_schedule(lo, led, mode="auto", tol=0.01, rtol=0.01):
             inst = float(np.median(amounts[:-1])) if len(amounts) > 2 else float(np.min(amounts))
             tot_int = max(inst * n - amt, 0.0)
         dp = np.full(n, amt / n); di = np.full(n, tot_int / n)
+        if getattr(r, "int_method", "flat") == "declining" and tot_int > 0 and not use_pay:
+            # interest on the declining balance: the period rate on what is still owed before each installment
+            per = tot_int / (amt * n)                       # flat total / n = amount x period rate
+            di = per * (amt - np.arange(n) * amt / n)
+            st["declining"] = st.get("declining", 0) + 1
         if len(amounts) >= 3:        # check: does the implied installment look like what the borrower pays?
             n_check += 1
             n_match += abs(np.median(amounts[:-1]) / (dp[0] + di[0]) - 1) <= 0.1
@@ -1367,13 +1665,38 @@ def reconstruct_schedule(lo, led, mode="auto", tol=0.01, rtol=0.01):
         excess = 0.0
         if P is None:
             st["no_pay"] += 1
+        elif split:
+            # the ledger says how much of each collection was principal: apply principal and interest separately
+            for d, xp, xi, k in zip(P["payment_date"], P["pp_"].values, P["pi_"].values, P["inst_"].values):
+                d = max(d, orig)
+                unpaid_p = (dp - pp).clip(min=0)
+                if unpaid_p.sum() > tol and xp >= unpaid_p.sum() * (1 - rtol) - tol and (unpaid_p > tol).sum() >= 2 \
+                        and any(du > d for du, u in zip(dues, unpaid_p) if u > tol):
+                    st["payoff"] += 1
+                order = ([int(k) - 1] if 1 <= k <= n else []) + list(range(n))
+                for j in order:
+                    if xp <= tol:
+                        break
+                    take = min(max(dp[j] - pp[j], 0), xp)
+                    if take > 0:
+                        pp[j] += take; xp -= take; touch[j] = d
+                    if settle[j] is pd.NaT and dp[j] - pp[j] <= max(tol, rtol * dp[j]) and touch[j] == d:
+                        pp[j] = dp[j]; settle[j] = d
+                for j in order:
+                    if xi <= tol:
+                        break
+                    take = min(max(di[j] - pi[j], 0), xi)
+                    if take > 0:
+                        pi[j] += take; xi -= take
+                excess += max(xp, 0) + max(xi, 0)
         else:
-            for d, x in zip(P["payment_date"], amounts):
+            for d, x, k in zip(P["payment_date"], amounts, P["inst_"].values):
                 d = max(d, orig)
                 unpaid_p = (dp - pp).clip(min=0)
                 due_now = np.array([du <= d for du in dues])
                 owed_i = ((di - pi).clip(min=0) * due_now).sum()
-                if unpaid_p.sum() > tol and x >= (unpaid_p.sum() + owed_i) * (1 - rtol) - tol and (~due_now & (unpaid_p > tol)).any():
+                if unpaid_p.sum() > tol and x >= (unpaid_p.sum() + owed_i) * (1 - rtol) - tol and (~due_now & (unpaid_p > tol)).any() \
+                        and (unpaid_p > tol).sum() >= 2:      # paying the last installment a few days early is not an early payoff
                     st["payoff"] += 1
                     for j in range(n):
                         add_i = (di[j] - pi[j]) if due_now[j] else 0.0
@@ -1383,7 +1706,7 @@ def reconstruct_schedule(lo, led, mode="auto", tol=0.01, rtol=0.01):
                         touch[j] = d
                     excess += max(x - unpaid_p.sum() - owed_i, 0)
                     continue
-                for j in range(n):
+                for j in ([int(k) - 1] if 1 <= k <= n else []) + list(range(n)):
                     if x <= tol:
                         break
                     for arr, due in ((pi, di), (pp, dp)):
@@ -1551,12 +1874,13 @@ def main(argv=None):
     ap.add_argument("--country", choices=["ID", "PH", "MY"], help="hint for ambiguous dates (PH: month/day) and numbers (ID: 1.500 = 1500)")
     ap.add_argument("--amount-scale", type=float, default=1.0)
     ap.add_argument("--writeoff-dpd", type=int, default=180)
-    ap.add_argument("--kol-scheme", default="bank", choices=["bank", "p2p"], help="which rows of the Kol table to use")
+    ap.add_argument("--kol-scheme", default="bank", choices=["bank", "multifinance", "p2p"],
+                    help="which rows of the Kol table to use (bank: POJK 40/2019; multifinance: POJK 35/2018 Pasal 92; p2p: SEOJK 19/SEOJK.06/2025)")
     ap.add_argument("--kol-map", default=str(HERE / "template" / "kol_mapping.csv"), help="Kol grade -> DPD table (client-confirmed copy)")
     ap.add_argument("--ledger-install", default="auto", choices=["auto", "rate", "payments"],
                     help="payment-ledger data: installment size from the contract rate (flat) or from each loan's typical payment")
     ap.add_argument("--mapping"); ap.add_argument("--spec", default=str(HERE / "template" / "field_spec.csv"))
-    ap.add_argument("--out", default="onboarding_out"); ap.add_argument("--lang", default="zh", choices=["zh", "en"])
+    ap.add_argument("--out", default="onboarding_out"); ap.add_argument("--lang", default="zh", choices=["zh", "en", "id"])
     ap.add_argument("--no-charts", action="store_true")
     a = ap.parse_args(argv)
     if not (a.loans or a.data or a.snapshot):
@@ -1688,15 +2012,29 @@ def main(argv=None):
         if not t["groups"]:
             add("fyi", "table_skipped", file=nm, cols=jn(list(t["df"].columns[:8])))
             continue
-        if t["unused"]:
-            add("fyi", "unmapped", file=nm, cols=q(t["unused"][:15]))
+        unused_ = [c for c in t["unused"] if not ("loans" in t["groups"] and is_method_col(t["df"][c])) and not ("loans" in t["groups"] and not c.startswith("_") and
+                                                  not STAFF_HDR.search(norm(c)) and segment_candidate(t["df"][c]))]
+        if unused_:
+            add("fyi", "unmapped", file=nm, cols=q(unused_[:15]))
         fz = [(f, c) for f, c in t["map"].items() if t["how"][f] == "fuzzy"]
         if fz:
             add("confirm", "fuzzy_map", file=nm, pairs=jn([f"{c} → {f}" for f, c in fz]))
+        cx = [(f, c) for f, c in t["map"].items() if t["how"][f] == "context"]
+        if cx:
+            add("fyi", "context_map", file=nm, pairs=jn([f"{c} → {f}" for f, c in cx]))
+        if t["how"].get("loan_id") == "rekening":
+            add("confirm", "rekening_id", file=nm, col=t["map"]["loan_id"])
         for f, c in t["map"].items():
             mapping_rows.append((t["name"], f, c, t["how"][f], fdef[f]["level"] if f in fdef else "optional"))
     (out / "mapping_used.json").write_text(json.dumps(mapping_json, ensure_ascii=False, indent=2))
 
+    # a savings & loan cooperative ("Nama Anggota", "Jasa", KSP in a file name): its own industry reference
+    lender_guess = None
+    coop_words = {"anggota", "koperasi", "simpanan", "ksp", "ksu", "kspps", "kopdit"}
+    if any(coop_words & set(norm(c).split("_")) for t in tables for c in t["df"].columns) or \
+            any(coop_words & set(norm(t["name"]).split("_")) for t in tables):
+        lender_guess = "coop"
+        notes.append(T("lender_guess_coop", L))
     country_guess = None
     if not a.country:
         country_guess = guess_country(tables)
@@ -1712,12 +2050,19 @@ def main(argv=None):
         d = pd.DataFrame({f: t["df"][t["map"][f]].astype(str).str.strip() for f in flist if f in t["map"]})
         if flist is loan_f:   # extra columns to compare loans by
             for c in t["unused"]:
+                if c in t["df"].columns and "_int_method" not in d:
+                    v_ = nonblank(t["df"][c]).astype(str).str.strip().str.lower()
+                    if len(v_) and v_.str.contains(DECLINING_RE).mean() >= 0.8:
+                        d["_int_method"] = t["df"][c].astype(str).str.strip().str.lower().str.contains(DECLINING_RE).map(
+                            {True: "declining", False: "flat"})
+                        d["_int_method_col"] = c
+                        continue
                 if c in t["df"].columns and not c.startswith("_") and not STAFF_HDR.search(norm(c)) and segment_candidate(t["df"][c]):
                     d["seg:" + c] = t["df"][c].astype(str).str.strip()
         d["_tbl"] = t["name"]
         d["_sdate"] = t["sdate"]
         return d
-    led_f = ["loan_id", "payment_date", "paid_amount", "paid_principal", "paid_interest"]
+    led_f = ["loan_id", "payment_date", "paid_amount", "paid_principal", "paid_interest", "late_fee_paid", "installment_number"]
     parts = {"loans": [], "repayments": [], "monthly_snapshot": [], "ledger": []}
     for t in tables:
         if "loan_id" not in t["map"]:
@@ -1833,7 +2178,8 @@ def main(argv=None):
                 "bad_dates", file=fk, field=field, n=f"{nbad:,}", pct=pct(nbad, n))
             issues[-1] = (issues[-1][0], issues[-1][1] + " " + T("num_bad_ex", L, vals=q(ex_vals)))
         if amb:
-            add("confirm", "date_ambig", file=fk, field=field, use=("月/日/年" if ex.get("order") == "mdy" else "日/月/年") if L == "zh" else ex.get("order"))
+            add("confirm", "date_ambig", file=fk, field=field, use=("月/日/年" if ex.get("order") == "mdy" else "日/月/年") if L == "zh" else
+                ("bulan/hari/tahun" if ex.get("order") == "mdy" else "hari/bulan/tahun") if L == "id" else ex.get("order"))
         if ex.get("mixed_order"):
             add("confirm", "date_order_mixed", file=fk, field=field, use=ex["order"])
         if ex.get("mixed_formats"):
@@ -1884,13 +2230,21 @@ def main(argv=None):
     if seg_cols:
         notes.append(T("seg_cols", L, cols=q([c[4:] for c in seg_cols])))
     lo["freq"] = col("loans", "payment_frequency").map(parse_frequency) if has("loans", "payment_frequency") else None
+    freq_src = origcol.get("payment_frequency", "payment_frequency")
+    if lo["freq"].isna().all() and has("loans", "product"):
+        pf = col("loans", "product").map(parse_frequency)
+        if pf.notna().mean() >= 0.8:      # "Uri ng Loan: Lingguhan / Buwanan": the product names the repayment frequency
+            lo["freq"] = pf.values
+            freq_src = origcol.get("product", "product")
     if lo["freq"].notna().any():
         fc = lo["freq"].value_counts(normalize=True)
-        notes.append(T("freq_col", L, col=origcol.get("payment_frequency", "payment_frequency"),
+        notes.append(T("freq_col", L, col=freq_src,
                        freq=jn([f"{FREQ_ZH.get(k, k) if L == 'zh' else k} {v:.0%}" for k, v in fc.head(3).items()])))
     lo["writeoff_date"] = dates("loans", "writeoff_date")[0] if has("loans", "writeoff_date") else pd.NaT
     lo["application_date"] = dates("loans", "application_date")[0] if has("loans", "application_date") else pd.NaT
     lo["_tbl"] = raw["loans"]["_tbl"].values
+    lo["int_method"] = raw["loans"]["_int_method"].replace("", "flat").values if "_int_method" in raw["loans"] else "flat"
+    int_method_col = next((v for v in raw["loans"].get("_int_method_col", pd.Series(dtype=str)) if v), None)
     # duplicates: the same loan repeated (several sheets, one row per installment) is fine if it agrees
     dmask = lo["loan_id"].duplicated(keep=False)
     if dmask.any():
@@ -1917,7 +2271,28 @@ def main(argv=None):
         led["payment_date"], _ = dates(G, "payment_date")
         amt = nums(G, "paid_amount") if has(G, "paid_amount") else pd.Series(np.nan, index=led.index)
         pi = sum(nums(G, f, 0.0) for f in ("paid_principal", "paid_interest") if has(G, f))
+        if has(G, "paid_principal") and has(G, "paid_interest"):
+            led["pp_"] = nums(G, "paid_principal", 0.0) * a.amount_scale
+            led["pi_"] = nums(G, "paid_interest", 0.0) * a.amount_scale
+            amt = pd.Series(np.nan, index=led.index)      # the split is better than a total that may hold penalties
+        if has(G, "late_fee_paid") and has(G, "paid_amount") and "pp_" not in led:
+            fee = nums(G, "late_fee_paid", 0.0)
+            withfee = fee > 0
+            if withfee.sum() >= 10:
+                # does the amount include the late charge? compare with the loan's usual (most common) payment
+                tmp = pd.DataFrame({"loan_id": led["loan_id"], "amt": amt.round(2), "net": (amt - fee).round(2), "f": withfee})
+                usual = tmp[~tmp["f"]].groupby("loan_id")["amt"].agg(lambda x: x.mode().iloc[0] if len(x.mode()) else np.nan)
+                w = tmp[tmp["f"]].assign(u=lambda d: d["loan_id"].map(usual)).dropna(subset=["u"])
+                if len(w) >= 10:
+                    net_hit = ((w["net"] - w["u"]).abs() <= 0.002 * w["u"] + 0.01).mean()
+                    gross_hit = ((w["amt"] - w["u"]).abs() <= 0.002 * w["u"] + 0.01).mean()
+                    if net_hit >= 0.5 and net_hit > gross_hit:
+                        amt = amt - fee
+                        add("fyi", "fee_in_amount", col=origcol.get("paid_amount", "paid_amount"),
+                            fee=origcol.get("late_fee_paid", "late_fee_paid"), pct=f"{net_hit:.0%}")
         led["amount"] = amt.fillna(pi if not isinstance(pi, int) else 0.0) * a.amount_scale
+        if has(G, "installment_number"):
+            led["inst_"] = parse_numbers(col(G, "installment_number"), "count")[0]
         led = led[led["payment_date"].notna()]
     if level == "full":
         # ---- repayments
@@ -2135,8 +2510,11 @@ def main(argv=None):
         if not (25 <= (gap or 0) <= 35):
             add("fyi", "freq_note")
         span = (rp.groupby("loan_id")["due_date"].max() - lo.set_index("loan_id")["origination_date"]).dt.days
+    term_count = a.term_unit == "auto" and "installment" in canon_tokens(origcol.get("loan_term", "")) and lo["freq"].notna().any()
     if a.term_unit != "auto":
         tunit, thow = a.term_unit, "--term-unit"
+    elif term_count:
+        tunit, thow = "months", None
     elif tu_col.notna().mean() > 0.9:
         tunit, thow = tu_col.mode().iloc[0], ("term_unit column" if L == "en" else "取自期限单位字段")
     elif tinfo and sum(tinfo.values()) >= 0.8 * len(tvals.unique()):
@@ -2154,7 +2532,8 @@ def main(argv=None):
         thow = "default"
         if len(tvals):
             add("confirm", "term_plaus", unit=tunit, med=med)
-    notes.append(T("term_unit", L, unit=tunit, how=thow))
+    if thow is not None:
+        notes.append(T("term_unit", L, unit=tunit, how=thow))
     lo["loan_term_unit"] = tunit
     if a.term_unit == "auto":
         # mixed books (weekly group loans next to monthly loans): each loan keeps the unit its own row gives
@@ -2163,6 +2542,16 @@ def main(argv=None):
             lo["loan_term_unit"] = per.fillna(tunit)
             mix = lo["loan_term_unit"].value_counts(normalize=True)
             notes.append(T("term_mixed", L, mix=jn([f"{k} {v:.0%}" for k, v in mix.items()])))
+    if term_count:
+        # the term column counts installments ("Bilang ng Hulog", "No. of installments"): its length follows each loan's frequency
+        fd = lo["freq"].map({lab: d for _, lab, d in FREQ_WORDS})
+        wk = lo["freq"].eq("weekly")
+        dd = fd.notna() & ~wk
+        lo.loc[wk, "loan_term_unit"] = "weeks"
+        lo.loc[dd, "loan_term_unit"] = "days"
+        lo.loc[dd, "loan_term_original"] = (lo.loc[dd, "loan_term_original"] * fd[dd]).round(2)
+        lo.loc[lo["freq"].isin(["monthly"]) | lo["freq"].isna(), "loan_term_unit"] = "months"
+        notes.append(T("term_count", L, col=origcol["loan_term"]))
     lo["loan_term"] = (lo["loan_term_original"] * lo["loan_term_unit"].map(TERM_DAYS) / TERM_DAYS["months"]).round(2)
 
     rinfo = unit_info.get(("loans", "interest_rate"), {}).get("units", {})
@@ -2214,6 +2603,8 @@ def main(argv=None):
         if len(rvals):
             add("confirm", "rate_unit_unclear", impl=float(impl.median()) if len(impl) else float("nan"))
     lo["interest_rate"] = (lo["rate_raw"] * RATE_MULT[runit]).round(4)
+    if unit_info.get(("loans", "interest_rate"), {}).get("over_term"):
+        notes.append(T("rate_over_term", L, n=f"{unit_info[('loans', 'interest_rate')]['over_term']:,}"))
     if len(rvals):
         notes.append(T("rate_unit", L, unit=runit, how=rhow))
     if len(impl):
@@ -2243,7 +2634,12 @@ def main(argv=None):
         rp, lst = reconstruct_schedule(lo, led, a.ledger_install)
         rp = rp.merge(lo[["loan_id", "origination_date"]], on="loan_id", how="left")
         rp["pay_ok"] = rp["payment_date"].notna()
-        add("confirm", "ledger_assume", how=T("ledger_how_" + lst["how"], L))
+        how_ = T("ledger_how_declining", L, col=int_method_col) if lst.get("declining") and int_method_col else T("ledger_how_" + lst["how"], L)
+        add("confirm", "ledger_assume", how=how_)
+        if lst.get("split"):
+            notes.append(T("ledger_split", L))
+        if lst.get("by_inst"):
+            notes.append(T("ledger_by_inst", L))
         notes.insert(1, T("path_ledger", L))
         if lst["neg"]:
             add("confirm", "ledger_neg", n=f"{lst['neg']:,}")
@@ -2357,7 +2753,7 @@ def main(argv=None):
     live = live[live["observation_date"].dt.to_period("M").eq(month_end([last_ord])[0].to_period("M"))]
     stock = {b: float(live[b].sum()) for b in BUCKET_COLS}
     health = {
-        "data_level": level, "interest_data": has_int, "country_guess": country_guess,
+        "data_level": level, "interest_data": has_int, "country_guess": country_guess, "lender_type_guess": lender_guess,
         "loans_in": loans_in, "loans_used": int(len(lo)), "installments_used": int(len(rp)),
         "performance_rows": int(len(perf)), "origination_amount": float(lo["origination_amount"].sum()),
         "origination_from": lo["origination_date"].min().strftime("%Y-%m-%d"),
@@ -2475,7 +2871,7 @@ def finish(a, out, L, issues, notes, mapping_rows, res, ready):
         lines += ["", "## " + ("输出文件" if zh else "Output files"), "",
                   "loan_origination.csv, loan_application.csv, installment_repayment.csv, performance_monthly.csv, create_tables.sql, mapping_used.json, checks.json"]
     (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    chk = {"ready": ready, "issues": [{"level": l, "text": t} for l, t in issues], "notes": list(dict.fromkeys(notes))}
+    chk = {"ready": ready, "lang": L, "issues": [{"level": l, "text": t} for l, t in issues], "notes": list(dict.fromkeys(notes))}
     if res:
         chk["health"] = res["health"]
     (out / "checks.json").write_text(json.dumps(chk, ensure_ascii=False, indent=2, default=str))
