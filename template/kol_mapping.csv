@@ -1,0 +1,9 @@
+scheme,kol,name_id,name_en,dpd_from,dpd_to,rep_dpd,note
+bank,1,Lancar,Current,0,0,0,"OJK asset quality for banks and multifinance (same day bands): Kol 1-5"
+bank,2,Dalam Perhatian Khusus,Special mention,1,90,1,"Band 1-90 days cannot be split; counted at its lower bound (1-30 bucket). Change rep_dpd if the client says most DPK is past 30 days"
+bank,3,Kurang Lancar,Substandard,91,120,91,
+bank,4,Diragukan,Doubtful,121,180,121,
+bank,5,Macet,Loss,181,,181,
+p2p,1,Lancar,Current,0,30,0,"P2P lending (LPBBTI) funding quality: three grades. Day bands to confirm with the client against the current SEOJK on LPBBTI"
+p2p,2,Dalam Perhatian Khusus,Special mention,31,90,31,
+p2p,3,Macet,Loss,91,,91,

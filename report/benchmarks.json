@@ -1,0 +1,211 @@
+{
+  "_note": "Country reference figures for the diagnostic report. Update monthly from lenty/benchmark/*.md. Figures are public aggregates; keep source labels short.",
+  "ID": {
+    "country": {
+      "en": "Indonesia",
+      "zh": "印尼"
+    },
+    "as_of": "2026-10",
+    "source": {
+      "en": "OJK monthly releases (data through October 2026)",
+      "zh": "OJK 月度发布（数据截至 2026 年 10 月）"
+    },
+    "headline": {
+      "metric": "TWP90",
+      "value": 5.93,
+      "label": {
+        "en": "P2P lending (pindar) TWP90, Oct 2026",
+        "zh": "P2P（pindar）TWP90，2026 年 10 月"
+      }
+    },
+    "flag_line": {
+      "value": 5.0,
+      "label": {
+        "en": "5% TWP90 level OJK uses to flag platforms",
+        "zh": "OJK 用来点名平台的 TWP90 5% 线"
+      }
+    },
+    "refs": [
+      {
+        "label": {
+          "en": "P2P TWP90, Oct 2025",
+          "zh": "P2P TWP90，2025 年 10 月"
+        },
+        "value": 2.76
+      },
+      {
+        "label": {
+          "en": "Multifinance gross NPF, Oct 2026",
+          "zh": "多融资公司 NPF，2026 年 10 月"
+        },
+        "value": 2.94
+      },
+      {
+        "label": {
+          "en": "BNPL at multifinance, gross NPF, Oct 2026",
+          "zh": "多融资 BNPL NPF，2026 年 10 月"
+        },
+        "value": 3.23
+      }
+    ],
+    "growth": {
+      "value": 14.25,
+      "label": {
+        "en": "P2P outstanding, year-on-year growth, Oct 2026",
+        "zh": "P2P 在贷余额同比增速，2026 年 10 月"
+      }
+    },
+    "context": {
+      "en": "18 of about 94 licensed P2P platforms were above the 5% line in October 2026, so the spread between good and weak books is wide.",
+      "zh": "2026 年 10 月约 94 家持牌 P2P 平台中有 18 家超过 5% 线，好坏平台差距很大。"
+    },
+    "metric_note": {
+      "en": "TWP90 = share of outstanding balance more than 90 days past due, excluding written-off loans. Your figure below is calculated the same way.",
+      "zh": "TWP90 = 逾期超过 90 天的在贷余额 / 全部在贷余额，不含已核销。下面你方的数按同一口径算。"
+    }
+  },
+  "PH": {
+    "country": {
+      "en": "the Philippines",
+      "zh": "菲律宾"
+    },
+    "as_of": "2026-10",
+    "source": {
+      "en": "BSP data as reported in the press and BSP/FSCC reports (data through October 2026)",
+      "zh": "媒体报道的 BSP 数据及 BSP/FSCC 报告（数据截至 2026 年 10 月）"
+    },
+    "headline": {
+      "metric": "NPL",
+      "value": 5.27,
+      "label": {
+        "en": "Consumer loan NPL, big banks, Oct 2026",
+        "zh": "大型银行消费贷 NPL，2026 年 10 月"
+      }
+    },
+    "flag_line": null,
+    "refs": [
+      {
+        "label": {
+          "en": "Consumer loan NPL, banking system, end-June 2026",
+          "zh": "银行体系消费贷 NPL，2026 年 6 月末"
+        },
+        "value": 5.67
+      },
+      {
+        "label": {
+          "en": "Credit card NPL, big banks, Oct 2026",
+          "zh": "大型银行信用卡 NPL，2026 年 10 月"
+        },
+        "value": 5.4
+      },
+      {
+        "label": {
+          "en": "Salary-based loan NPL, big banks, Sep 2026",
+          "zh": "大型银行工薪贷 NPL，2026 年 9 月"
+        },
+        "value": 4.62
+      },
+      {
+        "label": {
+          "en": "All bank loans, gross NPL, Oct 2026",
+          "zh": "银行全部贷款 NPL，2026 年 10 月"
+        },
+        "value": 3.25
+      }
+    ],
+    "growth": {
+      "value": 15.8,
+      "label": {
+        "en": "Consumer loans at big banks, year-on-year growth, Oct 2026",
+        "zh": "大型银行消费贷同比增速，2026 年 10 月"
+      }
+    },
+    "context": {
+      "en": "Small unsecured non-bank loans are capped at 12% a month from April 2026, and new online lenders may enter from August 2026, so each segment has less room to absorb losses.",
+      "zh": "2026 年 4 月起小额无抵押非银贷款月利率上限降到 12%，8 月起放开新的线上借贷平台，每个客群能消化损失的空间更小。"
+    },
+    "metric_note": {
+      "en": "Bank NPL counts loans more than 90 days past due plus restructured and litigated loans, so it runs a little above a pure 90+ ratio. Your figure below is the pure 90+ ratio, excluding written-off loans.",
+      "zh": "银行 NPL 除逾期 90 天以上外，还含重组、诉讼中的贷款，会比纯 90+ 口径略高。下面你方的数是纯 90+ 口径，不含已核销。"
+    }
+  },
+  "MY": {
+    "country": {
+      "en": "Malaysia",
+      "zh": "马来西亚"
+    },
+    "as_of": "2026-10",
+    "source": {
+      "en": "Bank Negara Malaysia data, Finance Ministry figures given to Parliament and KPKT (data through October 2026)",
+      "zh": "马来西亚央行（BNM）数据、财政部在国会公布的数字及 KPKT（数据截至 2026 年 10 月）"
+    },
+    "headline": {
+      "metric": "impaired",
+      "value": 2.48,
+      "label": {
+        "en": "Personal-use loans, impaired ratio, banking system, Oct 2026",
+        "zh": "银行体系个人用途贷款不良率，2026 年 10 月"
+      }
+    },
+    "flag_line": null,
+    "refs": [
+      {
+        "label": {
+          "en": "Personal-use loans, impaired ratio, Oct 2025 (approx.)",
+          "zh": "个人用途贷款不良率，2025 年 10 月（约）"
+        },
+        "value": 2.2
+      },
+      {
+        "label": {
+          "en": "All household loans, impaired ratio, Oct 2026",
+          "zh": "全部家庭贷款不良率，2026 年 10 月"
+        },
+        "value": 1.1
+      },
+      {
+        "label": {
+          "en": "Credit cards, impaired ratio, Oct 2026",
+          "zh": "信用卡不良率，2026 年 10 月"
+        },
+        "value": 0.96
+      },
+      {
+        "label": {
+          "en": "BNPL, share of balance in arrears, Jun 2026",
+          "zh": "BNPL 逾期余额占比，2026 年 6 月"
+        },
+        "value": 3.3
+      },
+      {
+        "label": {
+          "en": "Banking system, gross impaired loans ratio, Oct 2026",
+          "zh": "银行体系总不良率，2026 年 10 月"
+        },
+        "value": 1.42
+      }
+    ],
+    "growth": {
+      "value": 1.5,
+      "label": {
+        "en": "Personal-use loans, year-on-year growth, Oct 2026",
+        "zh": "个人用途贷款同比增速，2026 年 10 月"
+      }
+    },
+    "rate_cap": {
+      "value": 18.0,
+      "label": {
+        "en": "the moneylender cap for unsecured loans (12% for secured)",
+        "zh": "放贷人无抵押贷款年利率上限，有抵押为 12%"
+      }
+    },
+    "context": {
+      "en": "Impaired personal-use loans grew 14.1% in a year while the book grew 1.5%, so the rising ratio comes from older loans going bad, not from slower growth. The Consumer Credit Act 2025 brings non-bank lenders under a new regulator, with affordability checks and loan-level records expected.",
+      "zh": "个人用途贷款一年里不良贷款增长 14.1%，而贷款本身只增长 1.5%，比例上升来自老贷款变坏，不是增长放慢。2025 年《消费信贷法》把非银行放贷机构纳入新的监管机构，会要求做还款能力核查和逐笔贷款记录。"
+    },
+    "metric_note": {
+      "en": "Impaired = loans classified impaired by banks, broadly 90+ days past due or doubtful. Your figure below is the pure 90+ ratio, excluding written-off loans, so it is close to but not the same as the bank definition.",
+      "zh": "不良（impaired）= 银行认定为减值的贷款，大致是逾期 90 天以上或可疑类。下面你方的数是纯 90+ 口径、不含已核销，和银行口径接近但不完全相同。"
+    }
+  }
+}
