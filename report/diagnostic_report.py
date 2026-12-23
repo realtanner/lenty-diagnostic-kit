@@ -68,6 +68,8 @@ S = {
   "path_ledger": "loan list + collections ledger (repayment schedule reconstructed)",
   "dq_intro_ledger": "We read a loan list and a ledger of collections in your environment, but no repayment schedule. We mapped them to Lenty's standard tables, rebuilt an implied schedule (see below) and rebuilt month-end performance from it. {nmap} fields were recognised; personal data columns were dropped before any analysis.",
   "dq_ledger_note": "**How the repayment schedule was rebuilt.** Your data has no repayment schedule, so we assumed flat (equal) installments: each installment's principal is the loan amount divided by the number of installments, and its interest is the loan amount times the annual rate times the term in years, divided by the number of installments; installments fall due on the disbursement day of each following month (weekly products every 7 days; where your loan list gives a payment frequency such as semi-monthly, at that spacing). Collections pay the oldest installment's interest first, then its principal; a collection that covers all remaining principal counts as an early payoff. Every past-due figure in this report comes from this implied schedule. Where your real schedule differs (for example declining-balance interest, grace periods or rescheduled loans), days past due and balances will differ; we can rerun with your actual schedule.",
+  "dq_ledger_head": "**How the repayment schedule was rebuilt.**",
+  "dq_ledger_tail": "We can rerun with your actual schedule.",
   "rec_hist_b_ledger": "This diagnostic rebuilt the repayment schedule from your collections under a flat-installment assumption. Your actual schedule (due dates and amounts per installment) would remove that assumption and make days past due exact.",
   "path_full": "full repayment history", "path_snapshots": "monthly loan status, no installment history", "path_status_only": "current loan status only",
   "ew_no_fpd": "First payment default needs installment-level repayment history, which this data does not include, so it is not shown.",
@@ -236,6 +238,8 @@ S = {
   "path_ledger": "贷款清单 + 收款流水（还款计划为反推）",
   "dq_intro_ledger": "我们在你方环境里读取了贷款清单和收款流水，没有还款计划。映射到 Lenty 标准表后，先反推了还款计划（见下），再用它重建月末表现。共认出 {nmap} 个字段；个人信息列在分析前已丢弃。",
   "dq_ledger_note": "**还款计划是怎么反推的。** 你方数据里没有还款计划，我们按等额（flat）分期假设：每期本金 = 放款金额 ÷ 期数，每期利息 = 放款金额 × 年利率 × 期限（年）÷ 期数；应还日为放款日之后每月的同一天（按周的产品每 7 天；放款表写明还款频率的，例如半月一期，按那个间隔）。收款先冲最早一期的利息、再冲本金；一笔付清剩余本金的算提前结清。本报告里所有逾期数字都基于这个反推的计划；你方实际计划不同的地方（例如按剩余本金计息、宽限期、展期）逾期天数和余额会有偏差，拿到实际还款计划后可以重跑。",
+  "dq_ledger_head": "**还款计划是怎么反推的。**",
+  "dq_ledger_tail": "拿到实际还款计划后可以重跑。",
   "rec_hist_b_ledger": "这次诊断是用收款流水按 flat 等额分期反推还款计划算的。提供实际还款计划（每期应还日和应还金额）就能去掉这个假设，逾期天数会更准。",
   "path_full": "完整还款记录", "path_snapshots": "每月贷款状态（没有逐期还款记录）", "path_status_only": "只有贷款当前状态",
   "ew_no_fpd": "首期违约需要逐期的还款记录，这份数据里没有，所以这一节不列。",
@@ -396,6 +400,8 @@ S = {
   "path_ledger": "daftar pinjaman + catatan pembayaran masuk (jadwal angsuran direkonstruksi)",
   "dq_intro_ledger": "Kami membaca daftar pinjaman dan catatan pembayaran masuk di lingkungan Anda, tanpa jadwal angsuran. Keduanya kami petakan ke tabel standar Lenty, lalu kami menyusun jadwal angsuran (lihat di bawah) dan menghitung ulang kinerja akhir bulan darinya. {nmap} kolom dikenali; kolom data pribadi dibuang sebelum analisis apa pun.",
   "dq_ledger_note": "**Cara jadwal angsuran disusun.** Data Anda tidak memuat jadwal angsuran, jadi kami mengasumsikan cicilan flat (sama besar): pokok setiap cicilan = nominal pinjaman dibagi jumlah cicilan, dan bunga setiap cicilan = nominal pinjaman × bunga per tahun × tenor dalam tahun, dibagi jumlah cicilan; cicilan jatuh tempo pada tanggal pencairan setiap bulan berikutnya (produk mingguan setiap 7 hari; jika daftar pinjaman Anda menyebut frekuensi pembayaran, misalnya setengah bulanan, mengikuti jarak itu). Pembayaran masuk melunasi bunga cicilan tertua lebih dulu, lalu pokoknya; pembayaran yang menutup seluruh sisa pokok dihitung sebagai pelunasan dipercepat. Semua angka keterlambatan di laporan ini berasal dari jadwal rekonstruksi ini. Jika jadwal Anda yang sebenarnya berbeda (misalnya bunga dari saldo menurun, masa tenggang, atau pinjaman yang direstrukturisasi), hari keterlambatan dan saldo akan berbeda; kami bisa menghitung ulang dengan jadwal Anda yang sebenarnya.",
+  "dq_ledger_head": "**Cara jadwal angsuran disusun.**",
+  "dq_ledger_tail": "Kami bisa menghitung ulang dengan jadwal Anda yang sebenarnya.",
   "rec_hist_b_ledger": "Diagnostik ini menyusun jadwal angsuran dari pembayaran masuk Anda dengan asumsi cicilan flat. Jadwal Anda yang sebenarnya (tanggal jatuh tempo dan nominal setiap cicilan) akan menghapus asumsi itu dan membuat hari keterlambatan menjadi tepat.",
   "path_full": "riwayat angsuran lengkap", "path_snapshots": "status pinjaman bulanan, tanpa riwayat per cicilan", "path_status_only": "hanya status pinjaman terkini",
   "ew_no_fpd": "Gagal bayar cicilan pertama memerlukan riwayat pembayaran per cicilan, yang tidak ada di data ini, jadi tidak ditampilkan.",
@@ -1160,7 +1166,11 @@ def build(args):
     w(tr(lang, "dq_intro" if level == "full" else "dq_intro_" + level, nmap=nmap) + " " + tr(lang, "dq_ready" if checks.get("ready", True) else "dq_notready"))
     w("")
     if level == "ledger":
-        w(tr(lang, "dq_ledger_note"))
+        # Describe the schedule the kit actually rebuilt (flat, declining balance, from typical payments ...),
+        # taken from the data step's own assumption; the generic note is only a fallback.
+        assumed = next((c for c in confirms if c.startswith(("There is no repayment schedule", "没有还款计划", "Tidak ada jadwal angsuran"))), None)
+        sp = "" if lang == "zh" else " "
+        w(f"{tr(lang, 'dq_ledger_head')}{sp}{assumed}{sp}{tr(lang, 'dq_ledger_tail')}" if assumed else tr(lang, "dq_ledger_note"))
         w("")
     tu = H.get("term_unit", "months")
     tmix = H.get("term_mix_orig") if tu in ("weeks", "days") and H.get("term_mix_orig") else H.get("term_mix", {})
@@ -1184,7 +1194,7 @@ def build(args):
     w("")
     w(f"### {tr(lang, 'dq_confirm')}")
     w("")
-    shown = [c for c in confirms if not (level == "ledger" and (c.startswith("There is no repayment schedule") or c.startswith("没有还款计划") or c.startswith("Tidak ada jadwal angsuran")))]
+    shown = [c for c in confirms if not (level == "ledger" and c.startswith(("There is no repayment schedule", "没有还款计划", "Tidak ada jadwal angsuran")))]
     for c in shown or [tr(lang, "dq_none")]:
         w(f"- {c}")
     w("")
@@ -1196,6 +1206,10 @@ def build(args):
     w(f"### {tr(lang, 'dq_assume')}")
     w("")
     for c in checks.get("notes", []):
+        # the data step points to its CONFIRM list, which the report shows as the note at the start of this section
+        c = (c.replace("(see the assumption under CONFIRM)", "(see the note at the start of this section)")
+              .replace("（见上面【请确认】里的假设）", "（见本节开头的说明）")
+              .replace("(lihat asumsi di bawah MOHON KONFIRMASI)", "(lihat penjelasan di awal bagian ini)"))
         w(f"- {clean_issue(c)}")
     w("")
     w("<!-- pagebreak -->")
