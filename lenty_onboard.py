@@ -196,8 +196,8 @@ M.update({
                "Data path: monthly status tables ({n} months: {first} – {last}), no installment history. Vintage curves, DPD buckets and roll rates are available; FPD is not, {intx}."),
  "path_ledger": ("数据路径：贷款清单 + 收款流水，没有还款计划；还款计划是反推的（见上面【请确认】里的假设）。逾期、批次曲线、首期逾期和迁徙率都按反推的计划算。",
                  "Data path: loan list + collections ledger, no repayment schedule; the schedule was reconstructed (see the assumption under CONFIRM). Delinquency, vintage curves, FPD and roll rates all use it."),
- "ledger_assume": ("没有还款计划，我们按等额（flat）分期反推：每期本金 = 放款金额 ÷ 期数，{how}；应还日 = 放款日之后每月同一天（按周的产品每 7 天，按天的短期产品到期一次还清；有还款频率列写明半月、双周、按周或按天的，按那个间隔）。收款先冲最早一期的利息、再冲本金；一笔付清剩余本金的算提前结清。逾期天数都按这个反推的计划算，和你方真实计划不同的地方会有偏差，请确认还款方式。",
-                   "There is no repayment schedule, so we rebuilt one assuming flat installments: principal per installment = amount / number of installments, {how}; due on the disbursement day of each following month (weekly products every 7 days; short daily products as one bullet; where a payment-frequency column says semi-monthly, bi-weekly, weekly or daily, at that spacing). Collections pay the oldest installment's interest first, then principal; one payment covering all remaining principal is treated as an early payoff. Days past due all come from this implied schedule and will be off where your real schedule differs; please confirm how your loans are repaid."),
+ "ledger_assume": ("没有还款计划，我们按{kind}反推：每期本金 = 放款金额 ÷ 期数，{how}；应还日 = 放款日之后每月同一天（按周的产品每 7 天，按天的短期产品到期一次还清；有还款频率列写明半月、双周、按周或按天的，按那个间隔）。收款先冲最早一期的利息、再冲本金；一笔付清剩余本金的算提前结清。逾期天数都按这个反推的计划算，和你方真实计划不同的地方会有偏差，请确认还款方式。",
+                   "There is no repayment schedule, so we rebuilt one assuming {kind}: principal per installment = amount / number of installments, {how}; due on the disbursement day of each following month (weekly products every 7 days; short daily products as one bullet; where a payment-frequency column says semi-monthly, bi-weekly, weekly or daily, at that spacing). Collections pay the oldest installment's interest first, then principal; one payment covering all remaining principal is treated as an early payoff. Days past due all come from this implied schedule and will be off where your real schedule differs; please confirm how your loans are repaid."),
  "ledger_how_declining": ("每期利息 = 剩余本金 × 每期利率（「{col}」写的是递减/按余额计息）", "interest per installment = remaining principal × the rate per period ('{col}' says interest runs on the declining balance)"),
  "ledger_by_inst": ("收款流水写了每笔收款对应第几期，所以先冲那一期，剩下的再冲最早未还的一期。", "The collections ledger says which installment each collection is for, so it pays that installment first and anything left goes to the oldest unpaid one."),
  "ledger_split": ("收款流水分开写了本金和利息，所以本金按实收本金冲到最早一期，利息单独冲；一期的本金收齐就算这一期已还。", "The collections ledger splits principal and interest, so principal paid goes to the oldest installment's principal and interest separately; an installment counts as paid once its principal is in."),
@@ -257,7 +257,7 @@ M.update({
 # Terms follow Lenty's Indonesian materials (sample report, data template, data security note).
 M_ID = {
  "title": "Laporan penerimaan data",
- "ready": "Analisis bisa dimulai. Poin di bawah adalah definisi yang perlu dikonfirmasi; tidak menghambat mulai.",
+ "ready": "Analisis bisa dimulai. Poin di bawah adalah definisi yang perlu dikonfirmasi; tidak menghalangi analisis dimulai.",
  "not_ready": "Analisis belum bisa dimulai: selesaikan dulu poin bertanda WAJIB.",
  "must": "WAJIB", "confirm": "MOHON KONFIRMASI", "fyi": "INFO",
  "missing_req": "{file} tidak memiliki kolom wajib '{field}' ({en}). {near}Tambahkan kolom ini, atau beri tahu kami kolom mana yang dimaksud.",
@@ -275,7 +275,7 @@ M_ID = {
  "rate_vs_impl": "Cicilan pertama menyiratkan median {impl:.1f}% per tahun; median bunga kontrak {rate:.1f}%.",
  "term_unit": "Tenor dianggap dalam satuan {unit} ({how}).",
  "freq": "Frekuensi cicilan: {freq} (median jarak {gap:.0f} hari).",
- "freq_note": "Bukan bulanan. MOB tetap dihitung per bulan kalender dan FPD dari tanggal jatuh tempo pertama; sampaikan hal ini saat membaca hasil.",
+ "freq_note": "Bukan bulanan. MOB tetap dihitung per bulan kalender dan FPD dari tanggal jatuh tempo pertama; jelaskan hal ini saat membahas hasil.",
  "amount_scale": "Median nominal pinjaman {med:,.0f}. Jika mata uangnya rupiah, angka ini mungkin dalam ribuan; mohon konfirmasi (perbaiki dengan --amount-scale 1000).",
  "asof": "Tanggal data dianggap {d} ({how}). Tabel bulanan dihitung sampai {e}.",
  "asof_guess": "Tanggal data ditebak dari tanggal bayar terakhir; mohon beri tahu tanggal penarikan data yang tepat.",
@@ -299,7 +299,7 @@ M_ID = {
  "snapshot_agree_ledger": "Pembayaran masuk dialokasikan ke cicilan tertua lebih dulu, sehingga peminjam yang membayar satu cicilan terlambat lalu terus membayar tepat waktu tampak tertunggak hanya pada cicilan terakhir; jika tabel status Anda menghitung keterlambatan tiap cicilan secara terpisah, kelompok DPD akan berbeda. Beri tahu kami jika tabel status yang harus dipakai.",
  "snapshot_kol": "Posisi akhir bulan hanya berisi kolektibilitas, tanpa hari keterlambatan; dikonversi dengan ketentuan {scheme}. Mohon konfirmasi.",
  "markup_check": "Cek mandiri pada MOB{mob}: 12 × Markup / Durasi = {impl:.1f}% vs bunga kontrak tertimbang {rate:.1f}%. {verdict}",
- "markup_ok": "Berdekatan; saldo dan bunga tampak konsisten.",
+ "markup_ok": "Selisihnya kecil; saldo dan bunga tampak konsisten.",
  "markup_flat": "Bunga kontrak bersifat flat (bunga sama setiap cicilan); sebagai bunga efektif sekitar {eff:.1f}%. Angka hasil hitung berada di antara keduanya (gagal bayar menurunkannya), jadi saldo dan bunga tampak konsisten.",
  "markup_bad": "Selisihnya jauh; periksa kolom saldo atau bunga dibayar.",
  "small_cells": "Sel dengan kurang dari 30 pinjaman tidak ditampilkan.",
@@ -314,8 +314,8 @@ M_ID = {
  "term_mixed": "Tenor memakai satuan yang berbeda-beda; setiap pinjaman memakai satuannya sendiri: {mix}.",
  "cancelled": "{n} pinjaman berstatus batal atau ditolak ({vals}); dianggap tidak pernah dicairkan dan dikeluarkan.",
  "open_only": "Daftar status ini tampaknya hanya memuat pinjaman yang masih berjalan (tidak ada yang lunas), padahal sebagian vintage sudah melewati tenornya: pinjaman yang sudah lunas tidak ada, sehingga vintage lama tampak lebih buruk dan jumlah pinjamannya lebih sedikit. Mohon kirim daftar pinjaman lengkap termasuk yang sudah lunas, atau riwayat status bulanan.",
- "tenure_flag": "Nasabah baru atau ulang diambil dari kolom ya/tidak '{col}', ditafsirkan dari namanya sebagai: ya = {yes}. Beri tahu kami jika terbalik.",
- "tenure_new": "nasabah baru", "tenure_repeat": "nasabah ulang",
+ "tenure_flag": "Nasabah baru atau berulang diambil dari kolom ya/tidak '{col}', ditafsirkan dari namanya sebagai: ya = {yes}. Beri tahu kami jika terbalik.",
+ "tenure_new": "nasabah baru", "tenure_repeat": "nasabah berulang",
  "seg_cols": "Kolom daftar pinjaman ini juga dipakai untuk membandingkan pinjaman: {cols}.",
  "old_xls": "{file} adalah file Excel lama (.xls). Untuk membacanya perlu paket Python xlrd (pip install xlrd), atau simpan sebagai .xlsx di Excel lalu jalankan lagi.",
  "no_tables": "Tidak ditemukan tabel data.",
@@ -345,7 +345,7 @@ M_ID = {
  "path_full": "Jalur data: riwayat angsuran lengkap. Semua diagnostik tersedia (kurva vintage, FPD, roll rate, imbal hasil).",
  "path_snap": "Jalur data: tabel status bulanan ({n} bulan: {first} – {last}), tanpa riwayat per cicilan. Kurva vintage, kelompok DPD, dan roll rate tersedia; FPD tidak, {intx}.",
  "path_ledger": "Jalur data: daftar pinjaman + catatan pembayaran masuk, tanpa jadwal angsuran; jadwalnya direkonstruksi (lihat asumsi di bawah MOHON KONFIRMASI). Keterlambatan, kurva vintage, FPD, dan roll rate semuanya memakai jadwal ini.",
- "ledger_assume": "Tidak ada jadwal angsuran, jadi kami menyusunnya dengan asumsi cicilan flat (sama besar): pokok per cicilan = nominal / jumlah cicilan, {how}; jatuh tempo pada tanggal pencairan setiap bulan berikutnya (produk mingguan setiap 7 hari; produk harian jangka pendek dibayar sekaligus; jika ada kolom frekuensi pembayaran yang menyebut setengah bulanan, dua mingguan, mingguan, atau harian, mengikuti jarak itu). Pembayaran masuk melunasi bunga cicilan tertua lebih dulu, lalu pokoknya; satu pembayaran yang menutup seluruh sisa pokok dianggap pelunasan dipercepat. Semua hari keterlambatan berasal dari jadwal rekonstruksi ini dan akan meleset jika jadwal Anda yang sebenarnya berbeda; mohon konfirmasi cara pinjaman Anda dibayar.",
+ "ledger_assume": "Tidak ada jadwal angsuran, jadi kami menyusunnya dengan asumsi {kind}: pokok per cicilan = nominal / jumlah cicilan, {how}; jatuh tempo pada tanggal pencairan setiap bulan berikutnya (produk mingguan setiap 7 hari; produk harian jangka pendek dibayar sekaligus; jika ada kolom frekuensi pembayaran yang menyebut setengah bulanan, dua mingguan, mingguan, atau harian, mengikuti jarak itu). Pembayaran masuk melunasi bunga cicilan tertua lebih dulu, lalu pokoknya; satu pembayaran yang menutup seluruh sisa pokok dianggap pelunasan dipercepat. Semua hari keterlambatan berasal dari jadwal rekonstruksi ini dan akan meleset jika jadwal Anda yang sebenarnya berbeda; mohon konfirmasi cara pinjaman Anda dibayar.",
  "ledger_how_rate": "bunga per cicilan = nominal × bunga per tahun × tenor dalam tahun / jumlah cicilan",
  "ledger_how_norate": "tanpa bunga, biaya di muka (jika ada) dibagi ke semua cicilan, jika tidak hanya pokok",
  "ledger_how_payments": "cicilan diambil dari pembayaran yang paling sering untuk tiap pinjaman (tidak ada bunga yang bisa dipakai); kelebihan di atas pokok dihitung sebagai bunga",
@@ -371,9 +371,9 @@ M_ID = {
  "status_unknown_days": "{n} baris hanya menulis 'terlambat' tanpa jumlah hari; dihitung terlambat 1–30 hari, sehingga DPD30+ mungkin terlalu rendah.",
  "status_scheme": "Status berupa kolektibilitas (Kol), dikonversi dengan tabel bawaan {scheme}; mohon konfirmasi: {table}. (Analis: tabel di template/kol_mapping.csv; berikan versi yang sudah dikonfirmasi klien dengan --kol-map.)",
  "bal_est": "Tidak ada sisa pokok; diperkirakan dari jadwal cicilan anuitas (pinjaman yang terlambat dimundurkan sesuai bulan tunggakan). Mohon kirim sisa pokok jika memungkinkan.",
- "term_plaus": "Tenor tidak bersatuan; dinilai sebagai {unit} dari nilainya (median {med:g}). Mohon konfirmasi.",
+ "term_plaus": "Nilai tenor tidak mencantumkan satuan; dinilai sebagai {unit} dari nilainya (median {med:g}). Mohon konfirmasi.",
  "term_vals": "satuan yang tertulis di nilai tenor, misalnya '{ex}'",
- "rate_plaus": "Bunga tidak bersatuan dan tidak ada jadwal untuk mengeceknya; dinilai sebagai {unit} dari besarnya (median {med:g}). Mohon konfirmasi.",
+ "rate_plaus": "Nilai bunga tidak mencantumkan satuan dan tidak ada jadwal untuk mengeceknya; dinilai sebagai {unit} dari besarnya (median {med:g}). Mohon konfirmasi.",
  "rate_vals": "satuan yang tertulis di nilai bunga",
  "rate_hdr": "nama kolom",
  "loan_opt_missing": "File pinjaman tidak memiliki '{field}'; jalur ini tetap bisa berjalan, tetapi {why}.",
@@ -381,7 +381,7 @@ M_ID = {
  "why_term": "hasil tidak bisa dipecah per tenor",
  "int_missing": "File angsuran tidak memiliki kolom bunga ({f}); dianggap 0, jadi keterlambatan bisa dihitung tetapi imbal hasil dan margin tidak.",
  "inst_derived": "Tidak ada kolom nomor cicilan; diberi nomor menurut urutan tanggal jatuh tempo di tiap pinjaman.",
- "dup_same": "{n} baris berulang untuk pinjaman yang sama (beberapa sheet atau satu baris per cicilan) isinya sama; disimpan satu.",
+ "dup_same": "{n} baris ganda untuk pinjaman yang sama (beberapa sheet atau satu baris per cicilan) isinya identik; hanya satu yang disimpan.",
  "date_mixed": "{file}.{field} mencampur beberapa format tanggal: {fmt}; semuanya terbaca.",
  "date_order_mixed": "{file}.{field} berisi nilai yang hanya cocok dengan hari/bulan/tahun dan nilai lain yang hanya cocok dengan bulan/hari/tahun; dibaca sesuai mayoritas ({use}). Mohon konfirmasi.",
  "num_mult": "{n} nilai di {file}.{field} memakai satuan seperti jt/rb/k; sudah dikonversi.",
@@ -392,7 +392,7 @@ M_ID.update({
  "rekening_id": "Di {file}, '{col}' dibaca sebagai nomor rekening pinjaman (sebutan umum di koperasi) dan dipakai sebagai ID pinjaman, tidak dibuang sebagai data pribadi. Jika sebenarnya itu rekening bank peminjam, beri tahu kami.",
  "context_map": "{file} adalah catatan pembayaran (ada tanggal bayar, tanpa tanggal jatuh tempo), jadi kolom berikut dibaca sebagai nominal yang dibayar: {pairs}.",
  "term_count": "'{col}' adalah jumlah cicilan; tenor setiap pinjaman mengikuti frekuensi pembayarannya (mingguan, bulanan ...).",
- "rate_over_term": "{n} pinjaman mencantumkan bunga untuk seluruh tenor (misalnya '20% flat (24 linggo)'); dibagi rata sepanjang tenor menjadi bunga per bulan.",
+ "rate_over_term": "{n} pinjaman mencantumkan bunga untuk seluruh tenor (misalnya '20% flat (24 minggu)'); dibagi rata sepanjang tenor menjadi bunga per bulan.",
  "lender_guess_coop": "Nama kolom memakai istilah koperasi (anggota / koperasi / simpanan), jadi pemberi pinjaman diperlakukan sebagai koperasi, termasuk untuk perbandingan industri. Jika keliru, jalankan ulang dengan --lender-type.",
  "ledger_how_declining": "bunga per cicilan = sisa pokok × bunga per periode ('{col}' menyebut bunga dihitung dari saldo menurun)",
  "ledger_by_inst": "Catatan pembayaran menyebut cicilan ke berapa untuk tiap pembayaran, jadi pembayaran melunasi cicilan itu lebih dulu dan sisanya ke cicilan tertua yang belum dibayar.",
@@ -1993,6 +1993,14 @@ def main(argv=None):
             t["map"]["loan_id"], t["how"]["loan_id"], t["score"]["loan_id"] = best[1], "values", round(best[0], 2)
             t["unused"] = [c for c in t["unused"] if c != best[1]]
             add("confirm", "id_by_values", file=t["name"], col=best[1], pct=f"{100 * best[0]:.0f}%")
+    # a loan list with no repayment history in it: an installment amount or first/last due date ("Ansuran Bulanan",
+    # "Amortization", "Maturity") is not used, so it is listed as not used instead of as a mapped field
+    for t in tables:
+        if "loans" in t["groups"] and "repayments" not in t["groups"]:
+            for f in [f for f in ("due_date", "due_amount", "due_principal", "due_interest") if f in t["map"]]:
+                c = t["map"].pop(f); t["how"].pop(f, None); t["score"].pop(f, None)
+                if c not in t["map"].values() and c not in t["unused"]:
+                    t["unused"].append(c)
     sig_n, sig_first = {}, {}
     for t in tables:   # one workbook, many sheets with the same columns (one per month): say each thing once
         sig = (t["name"].split(":")[0], tuple(t["pii"]), tuple(t["unused"][:15]), bool(t["groups"]),
@@ -2635,7 +2643,10 @@ def main(argv=None):
         rp = rp.merge(lo[["loan_id", "origination_date"]], on="loan_id", how="left")
         rp["pay_ok"] = rp["payment_date"].notna()
         how_ = T("ledger_how_declining", L, col=int_method_col) if lst.get("declining") and int_method_col else T("ledger_how_" + lst["how"], L)
-        add("confirm", "ledger_assume", how=how_)
+        dec_ = bool(lst.get("declining") and int_method_col)
+        kind_ = {"zh": ("等额本金、利息按剩余本金递减", "等额（flat）分期"), "en": ("equal principal installments with interest on the declining balance", "flat installments"),
+                 "id": ("pokok cicilan sama besar dengan bunga dari saldo menurun", "cicilan flat (sama besar)")}[L][0 if dec_ else 1]
+        add("confirm", "ledger_assume", how=how_, kind=kind_)
         if lst.get("split"):
             notes.append(T("ledger_split", L))
         if lst.get("by_inst"):
