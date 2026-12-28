@@ -18,6 +18,7 @@ Outputs in OUT_DIR
   charts/*.png                         charts used by the report
   tables/*.csv                         every table behind the report, for checking and re-use
   analyst-notes.md                     internal: what to check and edit before sending (never send)
+Section 7 gives each recommendation a how-to (next_steps.py) and appendix B the queries it points to.
 
 Definitions follow Lenty's semantic layer: dollar-based point-in-time Vintage DPD rates
 (balance at MOB / amount originated, charged-off balance kept in 90+), portfolio 90+ ratio excluding
@@ -53,7 +54,7 @@ S = {
   "h_bm": "6. Comparison with {country}",
   "h_rec": "7. Recommendations",
   "h_next": "8. What a paid first phase would add",
-  "h_app": "Appendix: definitions and method",
+  "h_app": "Appendix A: definitions and method",
   # exec
   "exec_findings": "Key findings",
   "exec_actions": "Recommended actions (details in section 7)",
@@ -224,7 +225,7 @@ S = {
   "h_bm": "6. 与{country}行业对比",
   "h_rec": "7. 建议",
   "h_next": "8. 首期服务能增加什么",
-  "h_app": "附录：口径和方法",
+  "h_app": "附录 A：口径和方法",
   "exec_findings": "主要发现",
   "exec_actions": "建议（详见第 7 节）",
   "hl_bm_above": "你方 90+ 比例 {own}，行业参照（{bmlabel}）是 {bm}，你方高于行业。",
@@ -386,7 +387,7 @@ S = {
   "h_bm": "6. Perbandingan dengan industri di {country}",
   "h_rec": "7. Rekomendasi",
   "h_next": "8. Yang ditambahkan oleh layanan tahap pertama",
-  "h_app": "Lampiran: definisi dan metode",
+  "h_app": "Lampiran A: definisi dan metode",
   "exec_findings": "Temuan utama",
   "exec_actions": "Langkah yang disarankan (rincian di bagian 7)",
   "hl_bm_above": "Rasio 90+ Anda {own}, dibandingkan {bm} untuk {bmlabel}, jadi portofolio Anda berada di atas industri.",
@@ -748,6 +749,7 @@ def segments(pf, lo, lang, min_n, ftp, level="full", has_int=True):
             lab.append(f"< {N(b[1])}" if i == 0 else (f"≥ {N(b[i])}" if i == len(b) - 2 else f"{N(b[i])}–{N(b[i + 1] - 1)}"))
         dims["amount"] = pd.cut(L["origination_amount"], bins=b, labels=lab, right=False).astype(str)
         band_order = {x: i for i, x in enumerate(lab)}
+        bands = {x: (b[i], b[i + 1]) for i, x in enumerate(lab)}   # amount band bounds, for the appendix B queries
     for c in ("product", "channel", "customer_tenure"):
         if c in L and L[c].notna().sum() > 0.5 * len(L) and L[c].nunique() > 1:
             dims[c] = L[c].astype(str)
@@ -755,6 +757,8 @@ def segments(pf, lo, lang, min_n, ftp, level="full", has_int=True):
         v = L[c].fillna("").astype(str)
         if (v != "").mean() > 0.5 and v[v != ""].nunique() > 1:
             dims[c] = v.where(v != "", "nan")
+    if not edges:
+        bands = {}
     tot_amt = L["origination_amount"].sum()
     tot_risk = L[risk].sum()
 
@@ -809,7 +813,7 @@ def segments(pf, lo, lang, min_n, ftp, level="full", has_int=True):
     if not has_int:
         cool = cand[(cand["mult"] <= 0.7) & (cand["share"] >= 5)].sort_values("mult")
     return dict(mob=(f"≥{m}" if level == "status_only" else m), metric=metric, risk=risk, book=book, seg=seg, hot=hot, cool=cool,
-                dims=list(dims), nloans=len(L), amt=tot_amt, has_int=has_int, level=level)
+                dims=list(dims), nloans=len(L), amt=tot_amt, has_int=has_int, level=level, bands=bands)
 
 # ======================================================================== charts
 # CJK fonts tried for Chinese charts (first one found is used; LENTY_CJK_FONT overrides).
@@ -1043,36 +1047,48 @@ def build(args):
     confirms = [clean_issue(i["text"]) for i in issues if i["level"] in ("must", "confirm")]
     fyis = [clean_issue(i["text"]) for i in issues if i["level"] == "fyi"]
 
-    # ---------- recommendations
+    # ---------- recommendations: (score, title, body, (how kind, facts for next_steps.how_lines))
     recs = []
     metric = seg["metric"] if seg else "DPD90+"
+    sdims = seg["dims"] if seg else []
+    base_f = dict(level=level, dims=sdims, k=k, ftp=args.ftp)
+
+    def seg_f(r):
+        import next_steps as NS
+        cond = NS.seg_condition(r, seg.get("bands"))
+        return dict(base_f, seglabel=seglabel(lang, r), mob=seg["mob"] if isinstance(seg["mob"], int) else 6,
+                    cond=cond, own_cond=None if cond else NS.own_column_condition(r))
     if seg is not None:
         b = seg["book"]
         if not has_int:
             for _, r in seg["hot"].head(2).iterrows():
                 recs.append((2.8 + 100 * max(r["excess"], 0) / max(seg["amt"], 1), tr(lang, "rec_hotn_t", seglabel=seglabel(lang, r)),
                              tr(lang, "rec_hotn_b", share=P(r["share"], 1), share90=P(r["share_risk"], 1), metric=seg["metric"],
-                                mob=seg["mob"], mult=mult(r["mult"]))))
+                                mob=seg["mob"], mult=mult(r["mult"])), ("hotn", seg_f(r))))
         unc = seg["hot"][~seg["hot"]["covered"] & (seg["hot"]["net"] >= 0)]
         for _, r in unc.head(2).iterrows():
             recs.append((3 + 100 * r["shortfall"] / max(seg["amt"], 1), tr(lang, "rec_hot_t", seglabel=seglabel(lang, r)),
                          tr(lang, "rec_hot_b", share=P(r["share"], 1), share90=P(r["share_risk"], 1), metric=seg["metric"],
-                            mob=seg["mob"], mult=mult(r["mult"]), net=P(r["net"]), booknet=P(b["net"]))))
+                            mob=seg["mob"], mult=mult(r["mult"]), net=P(r["net"]), booknet=P(b["net"])), ("hot", seg_f(r))))
         neg = seg["seg"][(seg["seg"]["net"] < 0) & (seg["seg"]["share"] >= 3) & (seg["seg"]["dim"] != "term")].sort_values("net")
         for _, r in neg.head(1).iterrows():
             recs.append((3.5, tr(lang, "rec_neg_t", seglabel=seglabel(lang, r)),
-                         tr(lang, "rec_neg_b", net=P(r["net"]), booknet=P(b["net"]), mob=seg["mob"])))
+                         tr(lang, "rec_neg_b", net=P(r["net"]), booknet=P(b["net"]), mob=seg["mob"]), ("neg", seg_f(r))))
         for _, r in (seg["cool"] if has_int else seg["cool"].iloc[0:0]).head(1).iterrows():
             recs.append((1.5, tr(lang, "rec_cool_t", seglabel=seglabel(lang, r)),
-                         tr(lang, "rec_cool_b", metric=seg["metric"], mult=mult(r["mult"]), net=P(r["net"]), booknet=P(b["net"]))))
+                         tr(lang, "rec_cool_b", metric=seg["metric"], mult=mult(r["mult"]), net=P(r["net"]), booknet=P(b["net"])),
+                         ("cool", seg_f(r))))
     if vtr and vtr["rel"] > 0.2 and vtr.get("sig", True):
         recs.append((2.5 + vtr["rel"], tr(lang, "rec_vin_t"),
-                     tr(lang, "rec_vin_b", metric=vtr["metric"], mob=vtr["mob"], new=P(vtr["new"]), old=P(vtr["old"]))))
+                     tr(lang, "rec_vin_b", metric=vtr["metric"], mob=vtr["mob"], new=P(vtr["new"]), old=P(vtr["old"])),
+                     ("vin", dict(base_f, metric=vtr["metric"], mob=vtr["mob"], new=P(vtr["new"]), old=P(vtr["old"]), thr=P(1.25 * vtr["old"])))))
     if avg_roll and (avg_roll["M1-M2"] >= 35 or (cm1_rise is not None and cm1_rise > 0.2)):
-        recs.append((2.0 + avg_roll["M1-M2"] / 100, tr(lang, "rec_roll_t"), tr(lang, "rec_roll_b", rate=P(avg_roll["M1-M2"], 1))))
+        recs.append((2.0 + avg_roll["M1-M2"] / 100, tr(lang, "rec_roll_t"), tr(lang, "rec_roll_b", rate=P(avg_roll["M1-M2"], 1)),
+                     ("roll", dict(base_f, rate=P(avg_roll["M1-M2"], 1), target=P(0.85 * avg_roll["M1-M2"], 1)))))
     if fpd_tr and fpd_tr["rel"] > 0.2 and fpd_tr["sig"]:
         recs.append((2.2 + fpd_tr["rel"], tr(lang, "rec_fpd_t"),
-                     tr(lang, "rec_fpd_b", k=k, old=P(fpd_tr["old"]), new=P(fpd_tr["new"]), nm=6)))
+                     tr(lang, "rec_fpd_b", k=k, old=P(fpd_tr["old"]), new=P(fpd_tr["new"]), nm=6),
+                     ("fpd", dict(base_f, old=P(fpd_tr["old"]), new=P(fpd_tr["new"]), thr=P(1.25 * fpd_tr["old"])))))
     cap_share = None
     if bm and bm.get("rate_cap"):
         _r = pd.to_numeric(lo["interest_rate"], errors="coerce")
@@ -1080,19 +1096,34 @@ def build(args):
         if _r.notna().mean() > 0.5 and _a.sum() > 0:
             cap_share = 100 * _a[_r > bm["rate_cap"]["value"] + 1e-9].sum() / _a[_r.notna()].sum()
             if cap_share >= 5:
-                recs.append((2.7 + cap_share / 100, tr(lang, "rec_cap_t", cap=f"{bm['rate_cap']['value']:g}"),
-                             tr(lang, "rec_cap_b", share=P(cap_share, 1), cap=f"{bm['rate_cap']['value']:g}")))
+                capv = bm["rate_cap"]["value"]
+                recs.append((2.7 + cap_share / 100, tr(lang, "rec_cap_t", cap=f"{capv:g}"),
+                             tr(lang, "rec_cap_b", share=P(cap_share, 1), cap=f"{capv:g}"),
+                             ("cap", dict(base_f, cap=LOC(f"{capv:g}"), cap_v=capv,
+                                          mob=seg["mob"] if seg is not None and isinstance(seg["mob"], int) else 6))))
     if bm and bm.get("flag_line") and lt == "p2p" and last is not None and last["r90"] >= 0.8 * bm["flag_line"]["value"]:
         above = last["r90"] > bm["flag_line"]["value"]
         recs.append((3.2 if above else 2.6, tr(lang, "rec_flag_above_t" if above else "rec_flag_t", line=bl(bm["flag_line"]["label"], lang)),
-                     tr(lang, "rec_flag_above_b" if above else "rec_flag_b", own=P(last["r90"]), gap=LOC(f"{abs(bm['flag_line']['value'] - last['r90']):.2f}"))))
-    if growth is not None and growth > 50 and long_book and last is not None:
-        recs.append((1.8, tr(lang, "rec_growth_t"), tr(lang, "rec_growth_b", g=P(growth, 0), own=P(last["r90"]))))
+                     tr(lang, "rec_flag_above_b" if above else "rec_flag_b", own=P(last["r90"]), gap=LOC(f"{abs(bm['flag_line']['value'] - last['r90']):.2f}")),
+                     ("flag_above" if above else "flag", dict(base_f, own=P(last["r90"]), line=P(bm["flag_line"]["value"])))))
+    b6 = None
+    _v6 = vin[vin["months_on_book"] == 6].sort_values("vintage").tail(6)
+    if len(_v6) >= 3:
+        b6 = (_v6["dpd90p"] * _v6["orig"]).sum() / _v6["orig"].sum()
+    _v3 = vin[vin["months_on_book"] == 3].sort_values("vintage").tail(6)
+    b3 = (_v3["dpd30p"] * _v3["orig"]).sum() / _v3["orig"].sum() if len(_v3) >= 3 else None
+    if growth is not None and growth > 50 and long_book:
+        recs.append((1.8, tr(lang, "rec_growth_t"), tr(lang, "rec_growth_b", g=P(growth, 0), own=P(last["r90"])),
+                     ("growth", dict(base_f, b6=P(b6) if b6 is not None else None, thr=P(1.25 * b6) if b6 is not None else None))))
     if confirms:
-        recs.append((1.2, tr(lang, "rec_data_t"), tr(lang, "rec_data_b", n=len(confirms), first=short_point(confirms[0]))))
-    recs.append((1.0, tr(lang, "rec_mon_t"), tr(lang, "rec_mon_b", k=k)))
+        recs.append((1.2, tr(lang, "rec_data_t"), tr(lang, "rec_data_b", n=len(confirms), first=short_point(confirms[0])), ("data", dict(base_f))))
+    _cm1 = avg_roll.get("C-M1") if avg_roll else None
+    recs.append((1.0, tr(lang, "rec_mon_t"), tr(lang, "rec_mon_b", k=k),
+                 ("mon", dict(base_f, b3=P(b3) if b3 is not None else None, fpd=P(fpd_avg) if fpd_avg is not None and np.isfinite(fpd_avg) else None,
+                              cm1=P(_cm1) if _cm1 is not None and np.isfinite(_cm1) else None))))
     if level != "full":
-        recs.append((1.9 if level == "status_only" else 1.4, tr(lang, "rec_hist_t" if level != "ledger" else "rec_sched_t"), tr(lang, "rec_hist_b_" + level)))
+        recs.append((1.9 if level == "status_only" else 1.4, tr(lang, "rec_hist_t" if level != "ledger" else "rec_sched_t"), tr(lang, "rec_hist_b_" + level),
+                     ("hist" if level != "ledger" else "sched", dict(base_f))))
     recs = sorted(recs, key=lambda x: -x[0])[:5]
 
     # ---------- markdown
@@ -1157,7 +1188,7 @@ def build(args):
     w("")
     w(f"### {tr(lang, 'exec_actions')}")
     w("")
-    for i, (_, t, _) in enumerate(recs, 1):
+    for i, (_, t, _, _) in enumerate(recs, 1):
         w(f"{i}. {t}")
     w("")
     w("<!-- pagebreak -->")
@@ -1386,10 +1417,17 @@ def build(args):
     # recommendations
     w(f"## {tr(lang, 'h_rec')}")
     w("")
-    for i, (_, t, body) in enumerate(recs, 1):
+    import next_steps as NS
+    plan = NS.Plan(lang)
+    w(NS.T[lang]["intro"])
+    w("")
+    for i, (_, t, body, how) in enumerate(recs, 1):
         w(f"**{i}. {t}**")
         w("")
         w(body)
+        w("")
+        for line in NS.how_lines(lang, how[0], how[1], plan):
+            w(line)
         w("")
     # next
     if getattr(args, "selfserve", False):
@@ -1419,6 +1457,10 @@ def build(args):
     for it in S[lang]["app_items"]:
         w("- " + it.format(k=k, n=min_n, wo=args.writeoff_dpd))
     w("")
+    if plan.items:
+        w("<!-- pagebreak -->")
+        for line in NS.appendix(lang, plan, min_n):
+            w(line)
     md = "\n".join(L)
     stem = f"diagnostic-report-{lang}"
     (out / f"{stem}.md").write_text(md)
@@ -1448,11 +1490,12 @@ def build(args):
         A.append("- 没有指定国家，报告里没有行业对比。")
     if lang == "id":
         A.append("- 这是印尼语版：文字由 Claude 起草，没有经过印尼语母语者审校。发给客户前请母语者通读一遍（第 2 节「需要确认」的条目也是自动生成的印尼语）。")
+    A.append("- 第 7 节每条建议下的「怎么做」和附录 B 的查询也是规则起草的：阈值（自己前 6 期平均的 1.25 倍、连续两个月；试点客群回到其他客群 1.3 倍以内；M1-M2 三个月降约 15%）是起点，按客户的产品和数据量改；附录 B 的查询标了 PostgreSQL 的要在 Postgres 上跑，其余 PostgreSQL / SQLite 都能跑。")
     A.append("- 不写客户名以外的任何出借方名称；样例跑出的报告对外一律叫「样例数据」。")
     A.append("- 价格页：" + ("已含首期服务价格（每月 1,500 美元，3 个月）。不想写价格就加 --no-price 重跑。" if not args.no_price else "已去掉价格（--no-price）。"))
     A += ["", "## 自动起草的建议（按得分排序）", ""]
-    for s_, t, body in recs:
-        A.append(f"- [{s_:.2f}] {t}")
+    for s_, t, body, how in recs:
+        A.append(f"- [{s_:.2f}] {t}（怎么做：{how[0]}）")
     A += ["", "## 关键数字", "",
           f"- 最近 90+ 比例：{P(last['r90']) if last is not None else '–'}（{last['obs_month'] if last is not None else ''}）",
           (f"- 批次趋势：MOB{vtr['mob']} {vtr['metric']} 最近 {vtr['n']} 批 {P(vtr['new'])}，之前 {P(vtr['old'])}（相对变化 {100 * vtr['rel']:+.0f}%）"
