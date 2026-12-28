@@ -1392,7 +1392,7 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
     for s, f, c in sorted(cands, key=lambda x: -x[0]):
         if f == "total_payable":   # matched last, and only in a loan list ("Amaun Diterima" in a payment record is not it)
             continue
-        if f in mapping or c in used or not type_ok(df[c], byname[f]):
+        if f in mapping or c in used or not type_ok(df[c], byname[f]) or not fuzzy_ok(df[c], f, c):
             continue
         if f in ("loan_id", "customer_id") and is_row_number(df[c], c):
             continue
@@ -1452,7 +1452,7 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
             if how.get(f) == "fuzzy":
                 used.discard(mapping.pop(f)); how.pop(f); score.pop(f)
         for s, f, c in sorted(cands, key=lambda x: -x[0]):
-            if f == "total_payable" and f not in mapping and c not in used and type_ok(df[c], byname[f]):
+            if f == "total_payable" and f not in mapping and c not in used and type_ok(df[c], byname[f]) and fuzzy_ok(df[c], f, c):
                 mapping[f], how[f], score[f] = c, "fuzzy", round(s, 2)
                 used.add(c)
     # a fuzzy match only counts if its group also has another matched field
