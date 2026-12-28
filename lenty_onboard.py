@@ -226,6 +226,15 @@ M.update({
  "ll_what_full": ("逐期还款计划", "the repayment schedule"), "ll_what_snap": ("每月贷款状态", "monthly loan status"),
  "cycle_from_1": ("「{col}」最小值是 1、没有 0，所以按「这是该借款人的第几笔贷款」理解：1 = 第一笔（新客），2 及以上 = 老客；这样算新客占 {new}。",
                   "'{col}' starts at 1 with no 0, so it is read as the loan's number for that borrower: 1 = first loan (new customer), 2 or more = repeat customer; that makes {new} of loans new customers."),
+ "term_from_due": ("放款表没有期限列，期限按「{col}」（到期日）和放款日之间相差的月数推出（主要期限：{mix}）。如果「{col}」不是最后一期的到期日，请告诉我们。",
+                   "The loan file has no term column, so each loan's term was worked out as the months between its disbursement date and '{col}' (the maturity date); main terms: {mix}. If '{col}' is not the last installment's due date, please tell us."),
+ "term_due_partial": ("有 {n} 笔贷款（{pct}）的「{col}」为空或不晚于放款日，推不出期限，按期限分组时归入「其他」。",
+                      "{n} loans ({pct}) have '{col}' blank or not after the disbursement date, so their term could not be worked out; they count as 'other' when results are split by term."),
+ "term_due_first": ("「{col}」看起来是第一期应还日，推不出期限。", "'{col}' looks like the first installment's due date, so it does not give the term."),
+ "term_due_bad": ("「{col}」大多为空或不晚于放款日，推不出期限。", "'{col}' is mostly blank or not after the disbursement date, so it does not give the term."),
+ "term_due_short": ("「{col}」大多在放款后一个月左右，分不清是第一期应还日还是一个月到期的贷款，所以没有用来推期限；有期限列的话请一起发。",
+                    "'{col}' is mostly about a month after disbursement, which could be the first due date or a one-month loan, so it was not used for the term; please send the term column if you have one."),
+ "ledger_how_total": ("每期应还额 = 贷款清单的「{col}」（全部应还总额）÷ 期数，超出本金的部分算利息", "the installment is '{col}' (the total to repay) from your loan list divided by the number of installments; what exceeds principal counts as interest"),
  "ledger_noterm": ("有 {n} 笔贷款没有期限，按 1 个月一次还清反推。", "{n} loans have no term; treated as a one-month bullet."),
  "path_status": ("数据路径：只有贷款当前状态（截至 {d}）。能出各批次当前的逾期比例和当前逾期档位分布；批次曲线、首期逾期和迁徙率需要历史数据，现在算不了。补上还款明细或每月状态表就能出完整结果。",
                  "Data path: current loan status only (as of {d}). We can show each vintage's current delinquency and today's DPD buckets; vintage curves, FPD and roll rates need history. Send repayment detail or monthly status tables for the full picture."),
@@ -376,6 +385,12 @@ M_ID = {
  "ll_unused": "{cols} di daftar pinjaman tidak dipakai: file Anda sudah memuat {what}.",
  "ll_what_full": "jadwal angsuran", "ll_what_snap": "status pinjaman bulanan",
  "cycle_from_1": "Kolom '{col}' dimulai dari 1 tanpa 0, jadi dibaca sebagai pinjaman ke berapa bagi peminjam itu: 1 = pinjaman pertama (nasabah baru), 2 ke atas = nasabah berulang; dengan begitu {new} pinjaman berasal dari nasabah baru.",
+ "term_from_due": "File pinjaman tidak memiliki kolom tenor, jadi tenor tiap pinjaman dihitung dari selisih bulan antara tanggal pencairan dan '{col}' (tanggal jatuh tempo akhir); tenor utama: {mix}. Jika '{col}' bukan tanggal jatuh tempo cicilan terakhir, mohon beri tahu kami.",
+ "term_due_partial": "{n} pinjaman ({pct}) memiliki '{col}' kosong atau tidak setelah tanggal pencairan, jadi tenornya tidak bisa dihitung; pinjaman ini masuk 'Lainnya' saat hasil dipecah per tenor.",
+ "term_due_first": "'{col}' tampaknya tanggal jatuh tempo cicilan pertama, jadi tidak bisa dipakai untuk menghitung tenor.",
+ "term_due_bad": "'{col}' sebagian besar kosong atau tidak setelah tanggal pencairan, jadi tidak bisa dipakai untuk menghitung tenor.",
+ "term_due_short": "'{col}' sebagian besar sekitar satu bulan setelah pencairan, bisa berarti jatuh tempo cicilan pertama atau pinjaman satu bulan, jadi tidak dipakai untuk menghitung tenor; mohon kirim kolom tenor jika ada.",
+ "ledger_how_total": "nominal cicilan = kolom '{col}' (total yang harus dibayar) di daftar pinjaman dibagi jumlah cicilan; kelebihan di atas pokok dihitung sebagai bunga",
  "ledger_noterm": "{n} pinjaman tidak punya tenor; dianggap dibayar sekaligus dalam satu bulan.",
  "path_status": "Jalur data: hanya status pinjaman terkini (per {d}). Kami bisa menunjukkan keterlambatan terkini tiap vintage dan kelompok DPD hari ini; kurva vintage, FPD, dan roll rate memerlukan riwayat. Kirim rincian angsuran atau tabel status bulanan untuk gambaran lengkap.",
  "int_yes": "imbal hasil memakai bunga yang diterima tiap bulan",
@@ -1361,6 +1376,8 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
                                  and canon_tokens(c) & {"amount", "balance", "principal", "interest", "fee"}):
                 cands.append((s, fld["field"], c))
     for s, f, c in sorted(cands, key=lambda x: -x[0]):
+        if f == "total_payable":   # matched last, and only in a loan list ("Amaun Diterima" in a payment record is not it)
+            continue
         if f in mapping or c in used or not type_ok(df[c], byname[f]):
             continue
         if f in ("loan_id", "customer_id") and is_row_number(df[c], c):
@@ -1420,6 +1437,10 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
         for f in ("paid_amount", "paid_principal", "paid_interest"):
             if how.get(f) == "fuzzy":
                 used.discard(mapping.pop(f)); how.pop(f); score.pop(f)
+        for s, f, c in sorted(cands, key=lambda x: -x[0]):
+            if f == "total_payable" and f not in mapping and c not in used and type_ok(df[c], byname[f]):
+                mapping[f], how[f], score[f] = c, "fuzzy", round(s, 2)
+                used.add(c)
     # a fuzzy match only counts if its group also has another matched field
     for grp in ("loans", "repayments", "monthly_snapshot"):
         gf = [f for f in mapping if f != "loan_id" and grp in byname[f]["groups"]]
@@ -1655,9 +1676,31 @@ def ll_anchor_of(header):
     toks = set(norm(header or "").split("_"))
     if toks & {"first", "pertama", "awal", "unang", "1st", "start", "mula", "pertama"}:
         return "first"
-    if toks & {"last", "akhir", "terakhir", "huling", "end", "tamat", "expiry", "final"} or any(t.startswith("matur") for t in toks):
+    if toks & {"last", "akhir", "terakhir", "huling", "end", "tamat", "expiry", "final", "berakhir", "matang"} or \
+            any(t.startswith("matur") for t in toks):
         return "last"
     return None
+
+def term_from_maturity(orig, due, header):
+    """Each loan's term from its maturity date: (DataFrame[term, unit], None) or (None, reason). Whole months, or days for
+    short loans (median under 60 days). A header that names the first installment, or dates that sit about a month after
+    disbursement for most loans with no header saying maturity (a first due date as easily as a one-month bullet), give
+    no term."""
+    anchor = ll_anchor_of(header)
+    if anchor == "first":
+        return None, "first"
+    d = (due - orig).dt.days
+    ok = d.notna() & (d > 0) & (d <= 365 * 40)
+    if ok.mean() < 0.5:
+        return None, "bad"
+    if anchor is None and (d[ok] <= 45).mean() > 0.8:
+        return None, "short"
+    mon = ((due.dt.year - orig.dt.year) * 12 + (due.dt.month - orig.dt.month) + (due.dt.day - orig.dt.day) / 30.4375)
+    if d[ok].median() < 60:
+        term, unit = d.where(ok).astype(float), "days"
+    else:
+        term, unit = mon.round(0).clip(lower=1).where(ok), "months"
+    return pd.DataFrame({"term": term.values, "unit": unit}), None
 
 def default_dues(r):
     """The usual implied schedule for one loan: (n, dues, step) with step = ('months', 1) or ('days', d)."""
@@ -1699,12 +1742,13 @@ def reconstruct_schedule(lo, led, mode="auto", tol=0.01, rtol=0.01, ll_head=None
     from its typical collection instead. Collections are applied oldest installment first, interest before principal; a
     collection that covers all principal still owed (plus interest already due) closes the loan as an early payoff.
     Where the loan list gives the installment amount (lo.ll_inst: "Ansuran Bulanan", "Amortization") it sets each
-    installment's total (principal = amount / n, the rest interest); where it gives a first or last due date (lo.ll_due:
+    installment's total (principal = amount / n, the rest interest), or failing that the total to repay (lo.ll_total:
+    "Jumlah Perlu Dibayar", "Total Payable") divided by n; where it gives a first or last due date (lo.ll_due:
     "Tarikh Ansuran Pertama", "Maturity") the schedule is anchored on it, keeping the usual spacing. Whether that date
     is the first or the last installment is read from its header, else from which it is nearer to across the book.
     `ll_head` = {"ll_inst": header, "ll_due": header}."""
     st = dict(payoff=0, neg=int((led["amount"] <= 0).sum()), no_pay=0, excess_loans=0, no_term=0, checked=0, match=0.0,
-              ll_inst=0, ll_inst_bad=0, ll_due=0, ll_due_bad=0, ll_anchor=None)
+              ll_inst=0, ll_inst_bad=0, ll_due=0, ll_due_bad=0, ll_anchor=None, ll_total=0, ll_total_bad=0)
     split = "pp_" in led.columns and "pi_" in led.columns
     sums = ["amount", "pp_", "pi_"] if split else ["amount"]
     # the ledger names the installment each collection is for ("Angs. Ke", "Hulog #"): pay that one first
@@ -1764,6 +1808,16 @@ def reconstruct_schedule(lo, led, mode="auto", tol=0.01, rtol=0.01, ll_head=None
                 st["ll_inst_bad"] += 1
         elif "ll_inst" in lo.columns and lo["ll_inst"].notna().any():
             st["ll_inst_bad"] += 1
+        tp = getattr(r, "ll_total", np.nan)
+        if not from_list and np.isfinite(tp) and tp > 0 and amt > 0:
+            # no installment amount, only the total to repay ("Jumlah Perlu Dibayar", "Total Payable"): total / n each
+            if amt * 0.999 <= tp <= amt * 4:
+                tot_int, from_list = tp - amt, True
+                st["ll_total"] += 1
+            else:
+                st["ll_total_bad"] += 1
+        elif not from_list and "ll_total" in lo.columns and lo["ll_total"].notna().any():
+            st["ll_total_bad"] += 1
         if use_pay and len(amounts) >= 2 and not from_list:
             inst = float(np.median(amounts[:-1])) if len(amounts) > 2 else float(np.min(amounts))
             tot_int = max(inst * n - amt, 0.0)
@@ -1847,6 +1901,8 @@ def reconstruct_schedule(lo, led, mode="auto", tol=0.01, rtol=0.01, ll_head=None
     st["checked"], st["match"] = n_check, (n_match / n_check if n_check else 0.0)
     if st["ll_inst"] and st["ll_inst"] >= 0.5 * len(lo):
         st["how"] = "list"
+    elif st["ll_total"] and st["ll_inst"] + st["ll_total"] >= 0.5 * len(lo):
+        st["how"] = "total"
     return rp, st
 
 # ---------------------------------------------------------------- metrics + charts
@@ -2114,13 +2170,20 @@ def main(argv=None):
     # a loan list with no repayment history in it: an installment amount or a first/last due date ("Ansuran Bulanan",
     # "Amortization", "Tarikh Ansuran Pertama", "Maturity") is kept as a loan-list field (t["llmap"]); when the history is a
     # collections ledger, reconstruct_schedule uses it for each installment's amount and due date. A split principal /
-    # interest amount on a loan list is not used.
+    # interest amount on a loan list is not used. The total to repay over the loan ("Jumlah Perlu Dibayar", "Total Payable")
+    # is a loan-list field too: it sizes the installments when there is no installment amount, and on installment rows
+    # (a schedule) it is not used. A due date on a loan list with no term column also gives the term (maturity - start).
     for t in tables:
+        if "total_payable" in t["map"] and "repayments" in t["groups"]:
+            t["how"].pop("total_payable", None); t["score"].pop("total_payable", None)
+            c = t["map"].pop("total_payable")
+            if c not in t["map"].values() and c not in t["unused"]:
+                t["unused"].append(c)
         if "loans" in t["groups"] and "repayments" not in t["groups"]:
-            for f in [f for f in ("due_date", "due_amount", "due_principal", "due_interest") if f in t["map"]]:
+            for f in [f for f in ("due_date", "due_amount", "due_principal", "due_interest", "total_payable") if f in t["map"]]:
                 how_ = t["how"].pop(f, None); t["score"].pop(f, None)
                 c = t["map"].pop(f)
-                if f in ("due_date", "due_amount"):
+                if f in ("due_date", "due_amount", "total_payable"):
                     t.setdefault("llmap", {})[f] = c
                     t.setdefault("llhow", {})[f] = how_
                 elif c not in t["map"].values() and c not in t["unused"]:
@@ -2268,10 +2331,15 @@ def main(argv=None):
                 if f not in t["map"]:
                     missing_msg("must", "missing_req", f, t["name"])
         add("must", "no_history")
-    ll_cols = [origcol[k] for k in ("ll_due_amount", "ll_due_date") if k in raw["loans"].columns and k in origcol]
+    # no term column but a due date on the loan list: the term may come from it (worked out after the dates are read)
+    term_from_due = "loan_term" not in raw["loans"].columns and "ll_due_date" in raw["loans"].columns
+    ll_cols = [origcol[k] for k in ("ll_due_amount", "ll_due_date", "ll_total_payable") if k in raw["loans"].columns and k in origcol
+               and not (k == "ll_due_date" and term_from_due)]
     if ll_cols and level in ("full", "snapshots"):
         notes.append(T("ll_unused", L, cols=q(ll_cols), what=T("ll_what_full" if level == "full" else "ll_what_snap", L)))
     for f in ("loan_term", "interest_rate"):
+        if f == "loan_term" and term_from_due:
+            continue
         if f not in raw["loans"].columns:
             if level == "full":
                 missing_msg("must", "missing_req", f, tables_label(raw["loans"]["_tbl"], L))
@@ -2377,12 +2445,12 @@ def main(argv=None):
                        new=pct(int((plc == 1).sum()), int(plc.notna().sum()))))
     # the loan list's installment amount and first/last due date: read quietly (only a problem with them is reported),
     # under the lender's own header name
-    for f_, dst in (("ll_due_amount", "ll_inst"), ("ll_due_date", "ll_due")):
+    for f_, dst in (("ll_due_amount", "ll_inst"), ("ll_due_date", "ll_due"), ("ll_total_payable", "ll_total")):
         if not has("loans", f_):
-            lo[dst] = np.nan if dst == "ll_inst" else pd.NaT
+            lo[dst] = pd.NaT if dst == "ll_due" else np.nan
             continue
         n0, i0 = len(notes), len(issues)
-        lo[dst] = nums("loans", f_) * a.amount_scale if dst == "ll_inst" else dates("loans", f_)[0]
+        lo[dst] = dates("loans", f_)[0] if dst == "ll_due" else nums("loans", f_) * a.amount_scale
         del notes[n0:]
         hc_ = origcol.get(f_, f_)
         issues[i0:] = [(lv, tx.replace(f_, hc_)) for lv, tx in issues[i0:]]
@@ -2696,7 +2764,7 @@ def main(argv=None):
         thow = "default"
         if len(tvals):
             add("confirm", "term_plaus", unit=tunit, med=med)
-    if thow is not None:
+    if thow is not None and not term_from_due:
         notes.append(T("term_unit", L, unit=tunit, how=thow))
     lo["loan_term_unit"] = tunit
     if a.term_unit == "auto":
@@ -2717,6 +2785,28 @@ def main(argv=None):
         lo.loc[lo["freq"].isin(["monthly"]) | lo["freq"].isna(), "loan_term_unit"] = "months"
         notes.append(T("term_count", L, col=origcol["loan_term"]))
     lo["loan_term"] = (lo["loan_term_original"] * lo["loan_term_unit"].map(TERM_DAYS) / TERM_DAYS["months"]).round(2)
+    if term_from_due:
+        # no term column: maturity date ("Tanggal Jatuh Tempo" in a SLIK-style file, "Maturity Date") minus disbursement
+        dcol = origcol.get("ll_due_date", "ll_due_date")
+        tt, why_not = term_from_maturity(lo["origination_date"], lo["ll_due"], dcol)
+        if tt is None:
+            if level == "full":
+                missing_msg("must", "missing_req", "loan_term", tables_label(raw["loans"]["_tbl"], L))
+            else:
+                add("confirm", "loan_opt_missing", field="loan_term", zh=fdesc("loan_term"), why=T("why_term", L))
+            if why_not:
+                issues[-1] = (issues[-1][0], issues[-1][1] + " " + T("term_due_" + why_not, L, col=dcol))
+        else:
+            lo["loan_term_original"], lo["loan_term_unit"] = tt["term"].values, tt["unit"].values
+            lo["loan_term"] = (lo["loan_term_original"] * lo["loan_term_unit"].map(TERM_DAYS) / TERM_DAYS["months"]).round(2)
+            ok_ = lo["loan_term"].notna()
+            unit0 = str(lo.loc[ok_, "loan_term_unit"].mode().iloc[0])
+            mixv = lo.loc[ok_, "loan_term_original"].round(0).value_counts(normalize=True).head(4)
+            lab = {"months": ("个月", "months", "bulan"), "days": ("天", "days", "hari")}[unit0][("zh", "en", "id").index(L)]
+            notes.append(T("term_from_due", L, col=dcol, mix=jn([f"{k:g} {lab} {v:.0%}" for k, v in mixv.items()])))
+            nbad = int((~ok_).sum())
+            if nbad:
+                add("fyi", "term_due_partial", col=dcol, n=f"{nbad:,}", pct=pct(nbad, len(lo)))
 
     rinfo = unit_info.get(("loans", "interest_rate"), {}).get("units", {})
     rvals = lo["rate_raw"].dropna()
@@ -2795,23 +2885,29 @@ def main(argv=None):
         if late_pay.any():
             add("confirm", "paid_after_asof", n=f"{late_pay.sum():,}")
         led = led[~late_pay]
-        ll_inst_col, ll_due_col = origcol.get("ll_due_amount"), origcol.get("ll_due_date")
+        ll_inst_col, ll_due_col, ll_tot_col = origcol.get("ll_due_amount"), origcol.get("ll_due_date"), origcol.get("ll_total_payable")
         rp, lst = reconstruct_schedule(lo, led, a.ledger_install, ll_head={"ll_inst": ll_inst_col, "ll_due": ll_due_col})
         rp = rp.merge(lo[["loan_id", "origination_date"]], on="loan_id", how="left")
         rp["pay_ok"] = rp["payment_date"].notna()
-        lst_list = lst["how"] == "list"
+        lst_tot = lst["how"] == "total"
+        lst_list = lst["how"] == "list" or lst_tot
         dec_ = bool(lst.get("declining") and int_method_col) and not lst_list
-        how_ = T("ledger_how_list", L, col=ll_inst_col) if lst_list else \
+        how_ = T("ledger_how_total", L, col=ll_tot_col) if lst_tot else T("ledger_how_list", L, col=ll_inst_col) if lst_list else \
             T("ledger_how_declining", L, col=int_method_col) if dec_ else T("ledger_how_" + lst["how"], L)
-        kind_ = {"zh": ("等额本金、利息按剩余本金递减", "等额（flat）分期", "贷款清单写明的每期应还额（每期本金相同）"),
+        kind_ = {"zh": ("等额本金、利息按剩余本金递减", "等额（flat）分期", "贷款清单写明的每期应还额（每期本金相同）",
+                        "贷款清单的全部应还总额平均分到各期（每期本金相同）"),
                  "en": ("equal principal installments with interest on the declining balance", "flat installments",
-                        "the installment amount stated in your loan list (equal principal each installment)"),
+                        "the installment amount stated in your loan list (equal principal each installment)",
+                        "equal installments from the total to repay in your loan list (equal principal each installment)"),
                  "id": ("pokok cicilan sama besar dengan bunga dari saldo menurun", "cicilan flat (sama besar)",
-                        "nominal cicilan yang tertulis di daftar pinjaman Anda (pokok sama besar setiap cicilan)")}[L][2 if lst_list else 0 if dec_ else 1]
+                        "nominal cicilan yang tertulis di daftar pinjaman Anda (pokok sama besar setiap cicilan)",
+                        "cicilan sama besar dari total yang harus dibayar di daftar pinjaman Anda (pokok sama besar setiap cicilan)")}[L][
+                     3 if lst_tot else 2 if lst_list else 0 if dec_ else 1]
         due_list = bool(lst["ll_anchor"]) and lst["ll_due"] >= 0.5 * len(lo)
         due_ = T("ledger_due_" + lst["ll_anchor"], L, col=ll_due_col) if due_list else T("ledger_due_default", L)
         add("confirm", "ledger_assume", how=how_, kind=kind_, due=due_)
-        for used_, bad_, col_ in ((lst["ll_inst"], lst["ll_inst_bad"], ll_inst_col), (lst["ll_due"], lst["ll_due_bad"], ll_due_col)):
+        for used_, bad_, col_ in ((lst["ll_inst"], lst["ll_inst_bad"], ll_inst_col), (lst["ll_due"], lst["ll_due_bad"], ll_due_col),
+                                  (lst["ll_total"], lst["ll_total_bad"] if lst_tot else 0, ll_tot_col)):
             if col_ and bad_:
                 add("fyi", "ll_partial", col=col_, n=f"{bad_:,}", pct=pct(bad_, len(lo)))
         if lst.get("split"):
