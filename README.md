@@ -8,4 +8,17 @@ python3 -I lenty_selfserve.py LOANS.xlsx [REPAYMENTS.csv ...] --country ID|PH|MY
 
 Give every file you have: the loan list, plus the repayment schedule or history, monthly loan status, an aging report, or a collections ledger. Add `--lender-type p2p|multifinance|bank|coop|other` to compare with the right industry figure; for P2P and multifinance it also picks that sector's OJK collectibility (Kol) day bands when your status column has only Kol grades. CSV or Excel; column names in English, Indonesian, Malay or Tagalog. Personal-data columns are dropped on read. The report (`lenty-report/diagnostic-report-<lang>.md/.pdf`) shows aggregated figures only; `lenty-report/data*/report.md` lists what was recognised and anything to confirm.
 
+## Version and checksums
+
+Current version: **v0.1.3** (git tag `v0.1.3`, commit `e0b531e252252296afb561a4939208db268c1673`). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+
+Get a fixed version rather than `main`:
+
+```bash
+git clone --depth 1 --branch v0.1.3 https://github.com/realtanner/lenty-diagnostic-kit lenty-kit
+git -C lenty-kit rev-parse HEAD   # should print the commit above
+```
+
+The SHA-256 checksum of every file is published by the Lenty connector: ask it for the diagnostic kit (`get_diagnostic_kit`), save the checksum lines it gives as `lenty-kit/SHA256SUMS`, and run `sha256sum -c lenty-kit/SHA256SUMS` (on macOS: `shasum -a 256 -c lenty-kit/SHA256SUMS`). Every file should print `OK`; if one doesn't, don't run the kit and write to eric@lentyai.com.
+
 Needs Python 3.10+ with pandas, numpy, matplotlib, openpyxl (installed automatically if missing) and reportlab for the PDF. Questions: eric@lentyai.com

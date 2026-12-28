@@ -1,0 +1,27 @@
+# Changelog
+
+What changed in each version of the Lenty self-serve diagnostic kit. Each version is a git tag and a GitHub release with the same notes. To check that your copy matches a version, see "Version and checksums" in the README.
+
+## v0.1.3 (2026-12-24)
+
+- Report, section 2: for a loan list plus a collections ledger, the note now describes the schedule the kit actually rebuilt (flat, or equal principal with interest on the declining balance).
+- Report, sections 7 and 8: recommendations no longer assume a flat rate; the follow-up meeting is a 45-minute results session.
+- An installment amount or due date in a loan list with no repayment history is listed as not used (it was shown as mapped).
+- About 60 more column-name aliases for public Southeast Asian formats (OJK Pusdafil, SLIK, Mifos, Malaysian moneylender ledgers).
+- Indonesian wording fixes; Indonesian percentages are written as 1.234,5.
+
+## v0.1.2 (2026-12-23)
+
+- Reads three more kinds of small-lender export: Indonesian cooperative books (No. Rekening and payment history), Philippine Taglish books with weekly and monthly loans mixed, and Malaysian receipt ledgers with late charges.
+- Indonesian collectibility (Kol) grades follow the current OJK day bands: the 5-grade P2P bands, and a separate set for multifinance companies. `--lender-type p2p|multifinance` picks the right one.
+- Indonesian report: `--lang id`.
+- Cooperatives are compared with the multifinance NPF figure.
+- Report, section 2, says the data was read in the lender's own environment. The run ends with a note on which output files hold aggregates only.
+
+## v0.1.1 (2026-12-23)
+
+- Reads a month-only column (Bulan, Jan-2026, 2025-03) as the snapshot month, so monthly long-format status tables work.
+
+## v0.1.0 (2026-12-23)
+
+- First public version. Reads a lender's loan list plus any repayment schedule or history, monthly status, aging report or collections ledger (CSV or Excel; column names in English, Indonesian, Malay or Tagalog), drops personal-data columns on read, and writes an ~8-page diagnostic report in English or Chinese, Markdown and PDF: vintage DPD30+/90+ curves, first payment default, roll rates, segment hot spots, comparison with Indonesia, Philippines or Malaysia industry figures, and recommendations. No network calls.
