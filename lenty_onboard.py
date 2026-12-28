@@ -530,6 +530,7 @@ _syn("customer", "customer nasabah peminjam borrower client pelanggan kliyente c
 _syn("writeoff", "writeoff hapus chargeoff write")
 _syn("application", "application apply pengajuan permohonan aplikasi aplikasyon")
 _syn("type", "type jenis uri")
+_syn("purpose", "tujuan purpose keperluan kegunaan peruntukan layunin gamit")   # loan purpose: a segment, not the product
 _syn("unit", "unit satuan")
 _syn("", "of the per ng sa nang dan yang di dalam in to for off rp idr php myr rm usd peso pesos rupiah ringgit total "
           "flat efektif effective add on")
@@ -1145,6 +1146,19 @@ def type_ok(series, fld):
     if fld["field"] == "term_unit":      # "Merk/Type" (HONDA BEAT) is not a term unit
         vv = v.astype(str).str.strip().str.lower()
         return (vv.map(term_unit_of).notna() | vv.isin({"d", "w", "m", "h", "b"})).mean() >= 0.8
+    return True
+
+def fuzzy_ok(series, field, col):
+    """Extra checks for a guessed (fuzzy) match: what the name alone can't tell."""
+    if field == "product" and "purpose" in canon_tokens(col):       # "Tujuan Pinjaman" is the loan purpose
+        return False
+    v = nonblank(series).head(400).astype(str).str.strip()
+    if field == "rate_unit":      # "Jenis Suku Bunga/Imbalan" = 1 (a SLIK code for fixed / floating) is not a rate unit
+        vv = v.str.lower()
+        return len(vv) > 0 and (vv.isin(list(RATE_MULT)) | vv.map(unit_hint).notna()).mean() >= 0.8
+    if field == "as_of_date":     # one date for the whole file; "Tanggal Kondisi" (a date per loan, mostly blank) is not
+        real = v[~v.map(is_placeholder)]
+        return len(real) >= 0.5 * max(len(v), 1) and len(real) > 0 and real.value_counts(normalize=True).iloc[0] >= 0.9
     return True
 
 COUNT_LIMIT = {"installment_number": 600, "dpd": 5000, "arrears_months": 120, "loan_term": 2000, "previous_loan_count": 500}
