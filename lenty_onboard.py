@@ -177,6 +177,7 @@ M.update({
  "rekening_id": ("{file} 里的「{col}」按贷款账号（koperasi 常见叫法）读成贷款编号，没有当成个人信息丢弃。如果它其实是借款人的银行账号，请告诉我们。",
                  "In {file}, '{col}' was read as the loan account number (the usual koperasi name) and used as the loan ID, not dropped as personal data. If it is the borrower's bank account instead, tell us."),
  "context_map": ("{file} 是收款记录（有付款日期、没有应还日期），所以这些列按「实收」读：{pairs}。", "{file} is a payment record (payment dates, no due dates), so these columns were read as amounts paid: {pairs}."),
+ "context_sched": ("{file} 是逐期还款计划（有应还日期和期号），所以这一列按「本期应还利息」读，不是合同利率：{pairs}。", "{file} is an installment schedule (due dates and installment numbers), so this column was read as the interest due in each installment, not the contract rate: {pairs}."),
  "term_count": ("「{col}」是期数，每笔贷款的期限按它的还款频率换算（周 / 月等）。", "'{col}' counts installments; each loan's term follows its repayment frequency (weekly, monthly ...)."),
  "rate_over_term": ("有 {n} 笔贷款的利率写的是整期利率（如「20% flat (24 linggo)」），已按期限摊成月利率。", "{n} loans state the rate for the whole term (e.g. '20% flat (24 linggo)'); spread over the term as a monthly rate."),
  "lender_guess_coop": ("列名里有「anggota / koperasi / simpanan」这类词，按合作社（koperasi）处理，行业对比也按合作社口径。不对的话用 --lender-type 重跑。",
@@ -412,6 +413,7 @@ M_ID = {
 M_ID.update({
  "rekening_id": "Di {file}, '{col}' dibaca sebagai nomor rekening pinjaman (sebutan umum di koperasi) dan dipakai sebagai ID pinjaman, tidak dibuang sebagai data pribadi. Jika sebenarnya itu rekening bank peminjam, beri tahu kami.",
  "context_map": "{file} adalah catatan pembayaran (ada tanggal bayar, tanpa tanggal jatuh tempo), jadi kolom berikut dibaca sebagai nominal yang dibayar: {pairs}.",
+ "context_sched": "{file} adalah jadwal angsuran (ada tanggal jatuh tempo dan angsuran ke-), jadi kolom ini dibaca sebagai bunga angsuran per periode, bukan suku bunga kontrak: {pairs}.",
  "term_count": "'{col}' adalah jumlah cicilan; tenor setiap pinjaman mengikuti frekuensi pembayarannya (mingguan, bulanan ...).",
  "rate_over_term": "{n} pinjaman mencantumkan bunga untuk seluruh tenor (misalnya '20% flat (24 minggu)'); dibagi rata sepanjang tenor menjadi bunga per bulan.",
  "lender_guess_coop": "Nama kolom memakai istilah koperasi (anggota / koperasi / simpanan), jadi pemberi pinjaman diperlakukan sebagai koperasi, termasuk untuk perbandingan industri. Jika keliru, jalankan ulang dengan --lender-type.",
@@ -754,6 +756,8 @@ def _date_parts(v):
         return ("xl", float(v))
     if re.fullmatch(r"(19|20)\d{6}", v):
         return ("ymd", int(v[:4]), int(v[4:6]), int(v[6:]))
+    if re.fullmatch(r"(19|20)\d{2}(0[1-9]|1[0-2])", v):
+        return ("ym", int(v[:4]), int(v[4:]))        # "202611" = reporting period (OJK SLIK / Pusdafil), read as month-end
     toks = re.findall(r"[a-z]+|\d+", v)
     words = [t for t in toks if t.isalpha()]
     nums = [t for t in toks if t.isdigit()]
@@ -901,6 +905,7 @@ def _num_one(v, style):
     return float((ip or "0") + "." + fp)
 
 DECLINING_RE = r"menurun|declin|diminish|reducing|efektif|effective|anuitas|annuity|sliding|baki berkurang|bumababa"
+FLAT_RE = r"flat|tetap|add[- ]?on|rata"      # the other method in a mixed column ("Flat" / "Menurun" per loan)
 TERM_RATE_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*%[^0-9(]*\(?\s*(?:for|sa|selama|untuk|in)?\s*(\d+)\s*"
                           r"(linggo|weeks?|wks?|minggu|bulan|months?|mos?|buwan|hari|days?|araw)\b")
 
@@ -1077,7 +1082,8 @@ def nonblank(s):
 ROWNUM_HDR = re.compile(r"^(no|nr|num|bil|bilangan|sn|s_no|sl_no|row|row_no|urut|no_urut|nomor_urut|seq|blg|bilang)$")
 def is_method_col(series):
     v = nonblank(series).astype(str).str.strip().str.lower()
-    return len(v) > 0 and v.str.contains(DECLINING_RE).mean() >= 0.8
+    dec = v.str.contains(DECLINING_RE)
+    return len(v) > 0 and dec.any() and (dec | v.str.fullmatch(FLAT_RE)).mean() >= 0.8
 
 def is_row_number(series, header=""):
     """A running row number ("No.", "Bil", "#"): whole numbers counting up by one from 0 or 1. Never a loan ID."""
@@ -1121,6 +1127,9 @@ def type_ok(series, fld):
         return not looks_names(v)
     if fld["field"] == "payment_frequency":
         return v.astype(str).map(parse_frequency).notna().mean() >= 0.8
+    if fld["field"] == "term_unit":      # "Merk/Type" (HONDA BEAT) is not a term unit
+        vv = v.astype(str).str.strip().str.lower()
+        return (vv.map(term_unit_of).notna() | vv.isin({"d", "w", "m", "h", "b"})).mean() >= 0.8
     return True
 
 COUNT_LIMIT = {"installment_number": 600, "dpd": 5000, "arrears_months": 120, "loan_term": 2000, "previous_loan_count": 500}
@@ -1365,14 +1374,14 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
         if len(rek) == 1:
             mapping["loan_id"], how["loan_id"], score["loan_id"] = rek[0], "rekening", 0.9
             used.add(rek[0]); pii_cols.discard(rek[0])
-    # a payment record (payment date, no due date or disbursement date): bare "Pokok", "Jasa/Bunga", "Jumlah", "Denda"
-    # are what was paid, not the loan's principal, rate or amount
+    # a payment record (payment date, no due date or disbursement date): bare "Pokok", "Jasa/Bunga", "Jumlah", "Denda",
+    # also "Angsuran Pokok" / "Angsuran Bunga", are what was paid, not the loan's principal, rate or amount
     if "payment_date" in mapping and not ({"due_date", "origination_date"} & set(mapping)):
         bare = {"principal": "paid_principal", "interest": "paid_interest", "amount": "paid_amount", "penalty": "late_fee_paid"}
         for c in cols:
             if c in pii_cols:
                 continue
-            C = canon_tokens(c) - {"paid"}
+            C = canon_tokens(c) - {"paid", "installment"}    # koperasi payment logs say "Angsuran Pokok" for principal paid
             if len(C) != 1 or next(iter(C)) not in bare:
                 continue
             tgt = bare[next(iter(C))]
@@ -1388,6 +1397,23 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
                 mapping.pop(cur); how.pop(cur, None); score.pop(cur, None)
             mapping[tgt], how[tgt], score[tgt] = c, "context", 0.85
             used.add(c)
+    # an installment schedule (due date and installment number): a bare "Bunga" / "Jasa" / "Interest" amount next to the
+    # due principal is the interest due in that installment, not the loan's rate (multifinance installment cards)
+    if {"due_date", "installment_number"} <= set(mapping) and "due_interest" not in mapping:
+        for c in cols:
+            if c in pii_cols or canon_tokens(c) - {"installment", "due"} != {"interest"}:
+                continue
+            cur = next((f for f, cc in mapping.items() if cc == c), None)
+            if cur not in (None, "interest_rate"):
+                continue
+            x = parse_numbers(nonblank(df[c]).head(400), "amount")[0]
+            if x.notna().mean() < 0.8 or x.median() < 1000:       # a rate, not an amount
+                continue
+            if cur:
+                mapping.pop(cur); how.pop(cur, None); score.pop(cur, None)
+            mapping["due_interest"], how["due_interest"], score["due_interest"] = c, "context_sched", 0.85
+            used.add(c)
+            break
     # a loan list (disbursement date, no payment date or installment number): a "total payable" or "paid" column is
     # not a payment record
     if "origination_date" in mapping and not ({"payment_date", "installment_number"} & set(mapping)):
@@ -2129,6 +2155,9 @@ def main(argv=None):
         cx = [(f, c) for f, c in t["map"].items() if t["how"][f] == "context"]
         if cx:
             add("fyi", "context_map", file=nm, pairs=jn([f"{c} → {f}" for f, c in cx]))
+        cs = [(f, c) for f, c in t["map"].items() if t["how"][f] == "context_sched"]
+        if cs:
+            add("fyi", "context_sched", file=nm, pairs=jn([f"{c} → {f}" for f, c in cs]))
         if t["how"].get("loan_id") == "rekening":
             add("confirm", "rekening_id", file=nm, col=t["map"]["loan_id"])
         for f, c in t["map"].items():
@@ -2163,7 +2192,7 @@ def main(argv=None):
             for c in t["unused"]:
                 if c in t["df"].columns and "_int_method" not in d:
                     v_ = nonblank(t["df"][c]).astype(str).str.strip().str.lower()
-                    if len(v_) and v_.str.contains(DECLINING_RE).mean() >= 0.8:
+                    if is_method_col(t["df"][c]):
                         d["_int_method"] = t["df"][c].astype(str).str.strip().str.lower().str.contains(DECLINING_RE).map(
                             {True: "declining", False: "flat"})
                         d["_int_method_col"] = c
