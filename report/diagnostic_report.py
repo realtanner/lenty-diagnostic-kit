@@ -58,8 +58,8 @@ S = {
   # exec
   "exec_findings": "Key findings",
   "exec_actions": "Recommended actions (details in section 7)",
-  "hl_bm_above": "Your 90+ ratio is {own} against {bm} for {bmlabel}, so the book runs above the industry.",
-  "hl_bm_below": "Your 90+ ratio is {own} against {bm} for {bmlabel}, so the book runs below the industry.",
+  "hl_bm_above": "Your 90+ ratio is {own} against {bm} for {bmlabel}, so your ratio is higher (worse) than the industry figure.",
+  "hl_bm_below": "Your 90+ ratio is {own} against {bm} for {bmlabel}, so your ratio is lower (better) than the industry figure.",
   "hl_bm_near": "Your 90+ ratio is {own}, close to the {bm} for {bmlabel}.",
   "hl_trend_worse": "Recent vintages are performing worse than earlier ones at the same age ({metric} at MOB{mob}: {new} vs {old}).",
   "hl_trend_better": "Recent vintages are performing better than earlier ones at the same age ({metric} at MOB{mob}: {new} vs {old}).",
@@ -228,8 +228,8 @@ S = {
   "h_app": "附录 A：口径和方法",
   "exec_findings": "主要发现",
   "exec_actions": "建议（详见第 7 节）",
-  "hl_bm_above": "你方 90+ 比例 {own}，行业参照（{bmlabel}）是 {bm}，你方高于行业。",
-  "hl_bm_below": "你方 90+ 比例 {own}，行业参照（{bmlabel}）是 {bm}，你方低于行业。",
+  "hl_bm_above": "你方 90+ 比例 {own}，行业参照（{bmlabel}）是 {bm}，你方比例高于行业（更差）。",
+  "hl_bm_below": "你方 90+ 比例 {own}，行业参照（{bmlabel}）是 {bm}，你方比例低于行业（更好）。",
   "hl_bm_near": "你方 90+ 比例 {own}，和行业参照（{bmlabel}）的 {bm} 接近。",
   "hl_trend_worse": "近期批次比早期批次在同一账龄上更差（MOB{mob} {metric}：{new} 对 {old}）。",
   "hl_trend_better": "近期批次比早期批次在同一账龄上更好（MOB{mob} {metric}：{new} 对 {old}）。",
@@ -390,8 +390,8 @@ S = {
   "h_app": "Lampiran A: definisi dan metode",
   "exec_findings": "Temuan utama",
   "exec_actions": "Langkah yang disarankan (rincian di bagian 7)",
-  "hl_bm_above": "Rasio 90+ Anda {own}, dibandingkan {bm} untuk {bmlabel}, jadi portofolio Anda berada di atas industri.",
-  "hl_bm_below": "Rasio 90+ Anda {own}, dibandingkan {bm} untuk {bmlabel}, jadi portofolio Anda berada di bawah industri.",
+  "hl_bm_above": "Rasio 90+ Anda {own}, dibandingkan {bm} untuk {bmlabel}, jadi rasio Anda lebih tinggi (lebih buruk) dari angka industri.",
+  "hl_bm_below": "Rasio 90+ Anda {own}, dibandingkan {bm} untuk {bmlabel}, jadi rasio Anda lebih rendah (lebih baik) dari angka industri.",
   "hl_bm_near": "Rasio 90+ Anda {own}, mendekati {bm} untuk {bmlabel}.",
   "hl_trend_worse": "Vintage terbaru berkinerja lebih buruk daripada vintage sebelumnya pada umur yang sama ({metric} pada MOB{mob}: {new} vs {old}).",
   "hl_trend_better": "Vintage terbaru berkinerja lebih baik daripada vintage sebelumnya pada umur yang sama ({metric} pada MOB{mob}: {new} vs {old}).",
@@ -515,12 +515,12 @@ S = {
   "next_m1": "**Bulan 1:** laporan pemantauan portofolio bulanan (vintage, FPD, roll rate, jarak ke batas regulator) dan rencana kerja untuk rekomendasi 1, misalnya uji mundur (back-test) perubahan skor atau harga.",
   "next_m2": "**Bulan 2:** pemantauan bulanan, ditambah simulasi harga dan persetujuan per segmen di bawah batas bunga atau aturan baru.",
   "next_m3": "**Bulan 3:** pemantauan bulanan, ditambah satu topik pilihan Anda (misalnya strategi penagihan atau imbal hasil per kanal), dan evaluasi beserta usulan untuk setahun ke depan.",
-  "next_how": "Cara kerjanya sama seperti diagnostik: analis Anda memakai Claude dengan Lenty di lingkungan Anda, baca-saja, dan hanya hasil agregat yang sampai ke AI. Lenty menjaga satu set definisi metrik yang disepakati dengan Anda, sehingga pada bulan ke-3 analis Anda bisa menjalankan pemantauan bulanan sendiri. Satu rapat evaluasi 45 menit setiap bulan.",
+  "next_how": "Cara kerjanya sama seperti diagnostik: analis Anda memakai Claude dengan Lenty di lingkungan Anda dengan akses read-only, dan hanya hasil agregat yang sampai ke AI. Lenty menjaga satu set definisi metrik yang disepakati dengan Anda, sehingga pada bulan ke-3 analis Anda bisa menjalankan pemantauan bulanan sendiri. Satu rapat evaluasi 45 menit setiap bulan.",
   "next_price": "Tahap pertama: USD 1.500 per bulan selama 3 bulan, dibayar bulanan, dan bisa dihentikan di akhir bulan mana pun.",
   "next_cta": "Balas laporan ini atau tulis ke eric@lentyai.com untuk berdiskusi.",
   "h_next_ss": "8. Langkah berikutnya: tinjauan gratis bersama analis Lenty",
   "ss_intro": "Laporan ini disusun otomatis dari file Anda, dengan aturan yang tidak mengenal bisnis Anda. Dalam diagnostik gratis 2 minggu, analis Lenty membahasnya bersama tim Anda: memeriksa setiap asumsi di bagian 2 bersama Anda, menambahkan potongan analisis yang penting untuk produk Anda (misalnya grade risiko × tenor, atau kanal × nasabah baru dan berulang), dan mengubah rekomendasi menjadi rencana aksi singkat.",
-  "ss_how": "Cara kerjanya sama seperti laporan ini: analisis berjalan di lingkungan Anda, baca-saja, dan data pinjaman Anda tetap di tempat Anda. Satu panggilan singkat untuk memulai dan satu sesi pembahasan hasil selama 45 menit. Gratis untuk pemberi pinjaman pertama kami, tanpa kewajiban untuk melanjutkan.",
+  "ss_how": "Cara kerjanya sama seperti laporan ini: analisis berjalan di lingkungan Anda dengan akses read-only, dan data pinjaman Anda tetap di tempat Anda. Satu panggilan singkat untuk memulai dan satu sesi pembahasan hasil selama 45 menit. Gratis untuk penyedia pinjaman pertama kami, tanpa kewajiban untuk melanjutkan.",
   "ss_cta": "Tulis ke eric@lentyai.com untuk menjadwalkannya.",
   "bm_coop_note": "Tidak ada data keterlambatan bulanan yang dipublikasikan untuk koperasi, jadi dipakai angka publik yang paling dekat: perusahaan pembiayaan (multifinance), yang juga menyalurkan pinjaman dengan cicilan bulanan selama satu sampai tiga tahun. Platform P2P memberi pinjaman yang lebih pendek dan lebih berisiko, jadi TWP90-nya hanya ditampilkan sebagai konteks.",
   "app_items": [
@@ -942,9 +942,19 @@ def clean_issue(t):
     t = re.sub(r"--[a-z-]+ ?\S*", "", t)
     return t.strip()
 
+CUR = ""   # --currency of the report being built ("" = not given): amount bands say which currency their numbers are in
+
+def amt_cur(lang):
+    """Currency note for loan-amount bands such as "< 2.000": the --currency code, or "the data's own currency"."""
+    if CUR:
+        return {"zh": f"（{CUR}）", "en": f" (in {CUR})", "id": f" (dalam {CUR})"}[lang]
+    return {"zh": "（数据原币种）", "en": " (in the data's currency)", "id": " (dalam mata uang data)"}[lang]
+
 def dimname(lang, dim):
     """Name of a segment dimension: a built-in one, or the lender's own column ("x:Bercagar / Tidak")."""
-    return dim[2:] if str(dim).startswith("x:") else tr(lang, "dim_" + dim)
+    if str(dim).startswith("x:"):
+        return dim[2:]
+    return tr(lang, "dim_" + dim) + (amt_cur(lang) if dim == "amount" else "")
 
 def seglabel(lang, r, cap=False):
     if r["dim"] == "customer_tenure" and r["level"] in ("new", "repeat"):
@@ -955,14 +965,16 @@ def seglabel(lang, r, cap=False):
         # the lender's own column: "Cagaran: Ada" reads better than "Ada (Cagaran)" when the values are yes / no
         return f"{r['dim'][2:]}「{r['level']}」" if lang == "zh" else f"{r['dim'][2:]}: {r['level']}"
     d = tr(lang, "dim_" + r["dim"])
+    cur = amt_cur(lang) if r["dim"] == "amount" else ""
     if lang == "zh":
-        return f"{d}「{r['level']}」"
-    t = f"{d.lower()} {r['level']}"
+        return f"{d}「{r['level']}」{cur}"
+    t = f"{d.lower()} {r['level']}{cur}"
     return t[0].upper() + t[1:] if cap else t
 
 def build(args):
-    global LANG
+    global LANG, CUR
     lang = LANG = args.lang
+    CUR = (args.currency or "").strip()
     d = Path(args.onboard_dir)
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     (out / "tables" / lang).mkdir(parents=True, exist_ok=True)

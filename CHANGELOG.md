@@ -11,6 +11,7 @@ v0.1.4 was not released on its own; everything planned for it is in this version
 - Loan term: when there is no term column, the kit takes the term from the maturity (last due date) column, in days or whole months. Section 2 says so.
 - A loan-number column that starts at 1 (first loan = 1) is read as such; the new-customer share is shown in section 2.
 - More column names for Indonesian exports (SLIK, cooperative software, multifinance; about 60 aliases), Malaysian and Philippine maturity and total-due columns.
+- Report wording: the industry comparison says whether your ratio is higher (worse) or lower (better) than the industry figure, and loan-amount bands say which currency they are in. Indonesian wording fixes.
 - check_columns preview and the kit now read every column the same way (checked on 19 test books, CSV and Excel).
 
 ## v0.1.3 (2026-12-24)
