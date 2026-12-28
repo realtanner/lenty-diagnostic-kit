@@ -1429,7 +1429,7 @@ def build(args):
          "## 发出前必须看", ""]
     A.append(f"- 一页结论的每个数字回到 tables/ 里核对一遍；建议是规则自动起草的，按客户实际情况改写或删掉（当前 {len(recs)} 条）。")
     if level == "ledger":
-        A.append("- 还款计划是按 flat 等额分期从收款流水反推的。先看第 2 节的自检（常见收款额和反推每期应还额对得上的比例），低于 70% 就和客户确认还款方式，或用 lenty_onboard.py --ledger-install payments 重跑；拿到实际计划就换成完整路径。")
+        A.append("- 还款计划是从收款流水反推的（方式见第 2 节：贷款清单写了每期应还额、首期或到期应还日的，诊断包已按这些列排，否则按 flat 等额分期）。先看第 2 节的自检（常见收款额和反推每期应还额对得上的比例），低于 70% 就和客户确认还款方式，或用 lenty_onboard.py --ledger-install payments 重跑；拿到实际计划就换成完整路径。")
     elif level != "full":
         A.append("- 数据路径不是完整还款记录（" + tr("zh", "path_" + level) + "），报告已按这条路径删掉了算不了的部分，结果解读会上先讲清楚。")
     if any("Kol" in i["text"] for i in issues):
