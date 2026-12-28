@@ -2,6 +2,17 @@
 
 What changed in each version of the Lenty self-serve diagnostic kit. Each version is a git tag and a GitHub release with the same notes. To check that your copy matches a version, see "Version and checksums" in the README.
 
+## v0.1.5 (unreleased)
+
+v0.1.4 was not released on its own; everything planned for it is in this version.
+
+- Report, section 7: every recommendation now comes with a short how-to (first step, what to watch, when to act, how often). New appendix B gives the matching SQL on the standard tables (`create_tables.sql` loads them into PostgreSQL; most queries also run on SQLite). Code blocks are kept in the PDF.
+- Loan lists with no repayment history: the installment amount and the first or last due date in the list are now used to rebuild the schedule (before, the kit assumed flat equal installments). If the list has only the total amount to repay, the installment is worked out from that total.
+- Loan term: when there is no term column, the kit takes the term from the maturity (last due date) column, in days or whole months. Section 2 says so.
+- A loan-number column that starts at 1 (first loan = 1) is read as such; the new-customer share is shown in section 2.
+- More column names for Indonesian exports (SLIK, cooperative software, multifinance; about 60 aliases), Malaysian and Philippine maturity and total-due columns.
+- check_columns preview and the kit now read every column the same way (checked on 19 test books, CSV and Excel).
+
 ## v0.1.3 (2026-12-24)
 
 - Report, section 2: for a loan list plus a collections ledger, the note now describes the schedule the kit actually rebuilt (flat, or equal principal with interest on the declining balance).
