@@ -1,6 +1,6 @@
 """Small Markdown-to-PDF renderer for Lenty reports (reportlab). Handles the subset the report uses:
 # / ## / ### headings, paragraphs, **bold**, *italic line*, - bullets, 1. numbered items, | tables |,
-![alt](image.png), and <!-- pagebreak -->. Chinese uses WenQuanYi Zen Hei when available; Indonesian uses the English fonts."""
+![alt](image.png), ``` fenced code ``` blocks, and <!-- pagebreak -->. Chinese uses WenQuanYi Zen Hei when available; Indonesian uses the English fonts."""
 import os, re
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -11,8 +11,8 @@ from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table,
-                                TableStyle)
+from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, Preformatted, SimpleDocTemplate, Spacer,
+                                Table, TableStyle)
 
 FONTS = {
     "en": [("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")],
@@ -62,6 +62,9 @@ def render(md_path, pdf_path, lang="en", title="Report", footer="Lenty AI"):
         "li": ps("li", leftIndent=12, bulletIndent=2, spaceAfter=3),
         "td": ps("td", fontSize=7.8, leading=10),
         "th": ps("th", fontName=B, fontSize=7.8, leading=10),
+        # code: Courier is built in and monospaced; Chinese reports use the CJK font so a lender's own column names show
+        "code": ParagraphStyle("code", fontName=R if lang == "zh" else "Courier", fontSize=6.9, leading=8.6,
+                               leftIndent=4, backColor=colors.HexColor("#f4f6f8"), borderPadding=4, spaceBefore=2, spaceAfter=10),
     }
     def inline(s):
         s = escape(s)
@@ -77,6 +80,11 @@ def render(md_path, pdf_path, lang="en", title="Report", footer="Lenty AI"):
             flow.append(Paragraph(inline(l[3:]), st["h2"]))
         elif l.startswith("### "):
             flow.append(Paragraph(inline(l[4:]), st["h3"]))
+        elif l.startswith("```"):
+            code, i = [], i + 1
+            while i < len(lines) and not lines[i].startswith("```"):
+                code.append(lines[i]); i += 1
+            flow.append(Preformatted("\n".join(code), st["code"]))
         elif l.strip() == "<!-- pagebreak -->":
             flow.append(PageBreak())
         elif l.startswith("|"):
