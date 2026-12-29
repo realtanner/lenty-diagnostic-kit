@@ -5,6 +5,9 @@ What changed in each version of the Lenty self-serve diagnostic kit. Each versio
 ## v0.1.6 (unreleased)
 
 - Loan term and maturity date both in the loan list: the kit now checks them against each other. Section 2 lists the loans where the maturity is more than 1.5 months off the term (count, later or earlier, three example loan numbers), which usually means an extension, rescheduling or an entry error; the term column is used. If most dates are off, or the off ones all fall in one or two months, section 2 says the column is probably not the maturity date (for example a next due date).
+- Loan status words from common loan software: "Defaulted", "In default", "Missed repayment", "Past maturity" and "Gagal bayar" are read as overdue (days unknown); "Not defaulted" as current. Rates written with a capitalised unit ("5% / Month", "36% P.A.") are read.
+- Indonesian report for Philippine or Malaysian books: the industry comparison text is now in Indonesian too.
+- Section 2: when the monthly snapshot has no balance column, the snapshot check says so instead of printing "nan%".
 
 ## v0.1.5 (2026-12-29)
 

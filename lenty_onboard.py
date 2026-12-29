@@ -111,6 +111,7 @@ M = {
  "writeoff_date": ("按你方给的核销日期", "your write-off dates"),
  "late_loans": ("有 {n} 笔贷款放款在最后一个完整月之后，月末表现表还没有它们。", "{n} loans were disbursed after the last full month and have no monthly rows yet."),
  "snapshot_agree": ("月末快照和用还款表重算的结果：余额一致的行占 {bal}，逾期档位一致的行占 {bkt}。", "Snapshot vs rebuilt from repayments: balance agrees on {bal} of rows, DPD bucket on {bkt}."),
+ "snapshot_agree_nobal": ("月末快照和用还款表重算的结果：逾期档位一致的行占 {bkt}（快照里没有余额，无法比较余额）。", "Snapshot vs rebuilt from repayments: DPD bucket agrees on {bkt} of rows (the snapshot has no balance to compare)."),
  "snapshot_agree_ledger": ("收款流水按「先冲最早一期」分配，所以补交了一期逾期、后面按时还的借款人会显示为只差最近一期；你方状态表如果按每一期各自记账，逾期档位会不一样。以状态表为准的话请告诉我们。",
                            "Collections are applied to the oldest installment first, so a borrower who pays a late installment and then keeps paying on time shows as behind only on the latest one; if your status table ages each installment separately, buckets will differ. Tell us if the status table should win."),
  "snapshot_kol": ("快照只有五级分类，没有逾期天数，按 {scheme} 口径换算成逾期档位。请确认。", "The snapshot has collectibility only, no DPD days; mapped with the {scheme} convention. Please confirm."),
@@ -331,6 +332,7 @@ M_ID = {
  "writeoff_date": "tanggal hapus buku dari data Anda",
  "late_loans": "{n} pinjaman dicairkan setelah bulan penuh terakhir dan belum punya baris bulanan.",
  "snapshot_agree": "Posisi akhir bulan vs hasil hitung ulang dari angsuran: saldo sama pada {bal} baris, kelompok DPD sama pada {bkt}.",
+ "snapshot_agree_nobal": "Posisi akhir bulan vs hasil hitung ulang dari angsuran: kelompok DPD sama pada {bkt} baris (posisi akhir bulan tidak memuat saldo untuk dibandingkan).",
  "snapshot_agree_ledger": "Pembayaran masuk dialokasikan ke cicilan tertua lebih dulu, sehingga peminjam yang membayar satu cicilan terlambat lalu terus membayar tepat waktu tampak tertunggak hanya pada cicilan terakhir; jika tabel status Anda menghitung keterlambatan tiap cicilan secara terpisah, kelompok DPD akan berbeda. Beri tahu kami jika tabel status yang harus dipakai.",
  "snapshot_kol": "Posisi akhir bulan hanya berisi kolektibilitas, tanpa hari keterlambatan; dikonversi dengan ketentuan {scheme}. Mohon konfirmasi.",
  "markup_check": "Cek mandiri pada MOB{mob}: 12 × Markup / Durasi = {impl:.1f}% vs bunga kontrak tertimbang {rate:.1f}%. {verdict}",
@@ -580,8 +582,9 @@ STATUS_WORDS = [  # (pattern, bucket) checked in order; bucket 99 = paid off, -7
     (r"diragukan|doubtful", "kol4"),
     (r"macet|\bbad\b", "kol5"),
     (r"lancar|current|performing|normal|aktif|active|on ?-?time|tepat waktu|berjalan|ongoing|semasa|not ?due|"
-     r"belum jatuh tempo|regular|good|maayos|kasalukuyan", 0),
+     r"belum jatuh tempo|regular|good|maayos|kasalukuyan|not ?default(ed)?|non ?-?default", 0),
     (r"terlambat|telat|menunggak|tertunggak|overdue|past ?due|delinquent|\blate\b|arrears|nunggak|lewat|atrasado|delayed|"
+     r"\bdefault(ed)?\b|in ?default|gagal bayar|wanprestasi|missed repayment|past maturity|"
      r"tindakan|undang|mahkamah|legal|litigation|court|saman|demand letter|\blod\b|kasong|collection agency", -1),
 ]
 PII_TOKENS |= {"pangalan", "tirahan", "telepono", "selpon", "cellphone", "cp", "contact", "kaarawan", "sss", "umid", "philhealth",
@@ -996,7 +999,8 @@ def parse_numbers(series, kind="amount", country=None):
                 if re.search(pat, ul):
                     info["units"][unit] = info["units"].get(unit, 0) + 1
                     break
-            cleaned[u] = (re.sub(r"[a-z/.]+$", "", cleaned[u][0]).rstrip("."), cleaned[u][1], cleaned[u][2]) if re.search(r"[a-z]", cleaned[u][0]) else cleaned[u]
+            # unit words after the number, any case ("5% / Month", "36% P.A."): keep the number only
+            cleaned[u] = (re.sub(r"[a-z/.]+$", "", cleaned[u][0], flags=re.I).rstrip("."), cleaned[u][1], cleaned[u][2]) if re.search(r"[a-z]", cleaned[u][0], flags=re.I) else cleaned[u]
     cv = pd.Series({u: c[0] for u, c in cleaned.items()})
     w = vals.value_counts()
     def ev(pat):
@@ -3043,7 +3047,8 @@ def main(argv=None):
             if len(cmp_):
                 bal = ((cmp_["outstanding_balance"] - cmp_["bal"]).abs() <= 1).mean() if cmp_["bal"].notna().any() else float("nan")
                 bkt = (cmp_["current_dpd_bucket"] == cmp_["current_dpd_bucket_snap"]).mean()
-                snap_note = T("snapshot_agree", L, bal=f"{100 * bal:.1f}%", bkt=f"{100 * bkt:.1f}%")
+                snap_note = (T("snapshot_agree_nobal", L, bkt=f"{100 * bkt:.1f}%") if np.isnan(bal) else
+                             T("snapshot_agree", L, bal=f"{100 * bal:.1f}%", bkt=f"{100 * bkt:.1f}%"))
                 if level == "ledger" and bkt < 0.98:
                     snap_note += " " + T("snapshot_agree_ledger", L)
                 issues.append(("confirm" if min(np.nan_to_num(bal, nan=1), bkt) < 0.98 else "fyi", snap_note))
