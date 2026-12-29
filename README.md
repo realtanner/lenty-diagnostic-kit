@@ -10,13 +10,13 @@ Give every file you have: the loan list, plus the repayment schedule or history,
 
 ## Version and checksums
 
-Current version: **v0.1.5** (git tag `v0.1.5`; the tag's commit is shown on its GitHub release page). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+Current version: **v0.1.6** (git tag `v0.1.6`; the tag's commit is shown on its GitHub release page). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 Get a fixed version rather than `main`:
 
 ```bash
-git clone --depth 1 --branch v0.1.5 https://github.com/realtanner/lenty-diagnostic-kit lenty-kit
-git -C lenty-kit describe --tags --exact-match   # should print v0.1.5
+git clone --depth 1 --branch v0.1.6 https://github.com/realtanner/lenty-diagnostic-kit lenty-kit
+git -C lenty-kit describe --tags --exact-match   # should print v0.1.6
 ```
 
 The SHA-256 checksum of every file is published by the Lenty connector: ask it for the diagnostic kit (`get_diagnostic_kit`), save the checksum lines it gives as `lenty-kit/SHA256SUMS`, and run `sha256sum -c lenty-kit/SHA256SUMS` (on macOS: `shasum -a 256 -c lenty-kit/SHA256SUMS`). Every file should print `OK`; if one doesn't, don't run the kit and write to eric@lentyai.com.

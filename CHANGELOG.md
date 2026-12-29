@@ -2,6 +2,10 @@
 
 What changed in each version of the Lenty self-serve diagnostic kit. Each version is a git tag and a GitHub release with the same notes. To check that your copy matches a version, see "Version and checksums" in the README.
 
+## v0.1.6 (unreleased)
+
+- Loan term and maturity date both in the loan list: the kit now checks them against each other. Section 2 lists the loans where the maturity is more than 1.5 months off the term (count, later or earlier, three example loan numbers), which usually means an extension, rescheduling or an entry error; the term column is used. If most dates are off, or the off ones all fall in one or two months, section 2 says the column is probably not the maturity date (for example a next due date).
+
 ## v0.1.5 (2026-12-29)
 
 v0.1.4 was not released on its own; everything planned for it is in this version.
@@ -9,7 +13,6 @@ v0.1.4 was not released on its own; everything planned for it is in this version
 - Report, section 7: every recommendation now comes with a short how-to (first step, what to watch, when to act, how often). New appendix B gives the matching SQL on the standard tables (`create_tables.sql` loads them into PostgreSQL; most queries also run on SQLite). Code blocks are kept in the PDF.
 - Loan lists with no repayment history: the installment amount and the first or last due date in the list are now used to rebuild the schedule (before, the kit assumed flat equal installments). If the list has only the total amount to repay, the installment is worked out from that total.
 - Loan term: when there is no term column, the kit takes the term from the maturity (last due date) column, in days or whole months. Section 2 says so.
-- Loan term and maturity date both in the loan list: the kit now checks them against each other. Section 2 lists the loans where the maturity is more than 1.5 months off the term (count, later or earlier, three example loan numbers), which usually means an extension, rescheduling or an entry error; the term column is used. If most dates are off, or the off ones all fall in one or two months, section 2 says the column is probably not the maturity date (for example a next due date).
 - A loan-number column that starts at 1 (first loan = 1) is read as such; the new-customer share is shown in section 2.
 - More column names for Indonesian exports (SLIK, cooperative software, multifinance; about 60 aliases), Malaysian and Philippine maturity and total-due columns.
 - Report wording: the industry comparison says whether your ratio is higher (worse) or lower (better) than the industry figure, and loan-amount bands say which currency they are in. Indonesian wording fixes.
