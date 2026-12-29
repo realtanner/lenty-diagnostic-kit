@@ -1432,6 +1432,7 @@ def build(args):
     import next_steps as NS
     plan = NS.Plan(lang)
     w(NS.T[lang]["intro"])
+    intro_at = len(L) - 1
     w("")
     for i, (_, t, body, how) in enumerate(recs, 1):
         w(f"**{i}. {t}**")
@@ -1441,6 +1442,8 @@ def build(args):
         for line in NS.how_lines(lang, how[0], how[1], plan):
             w(line)
         w("")
+    if not plan.items:   # no query to point to (e.g. current status only): no appendix B, so the intro does not mention it
+        L[intro_at] = NS.T[lang]["intro_noq"]
     # next
     if getattr(args, "selfserve", False):
         w(f"## {tr(lang, 'h_next_ss')}")

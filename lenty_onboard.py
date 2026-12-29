@@ -267,6 +267,15 @@ M.update({
                   "{n} rows ({pct}) in the status column of {file} use words we don't recognise, e.g. {vals}. Please tell us how many days late each means."),
  "status_unrec_hist": ("{file} 的状态列有 {n} 行（{pct}）的写法认不出来，例如：{vals}。逾期是按还款记录算的，所以这些行只是不参加和状态列的核对，贷款照常进报告。请告诉我们这些状态的意思。",
                        "{n} rows ({pct}) in the status column of {file} use words we don't recognise, e.g. {vals}. Lateness comes from the repayment records, so these rows are only left out of the status cross-check and the loans stay in the report. Please tell us what these statuses mean."),
+ "status_unrec_est": ("{file} 的状态列有 {n} 行（{pct}）没写逾期几天（或写法认不出来），例如：{vals}。这些贷款的逾期天数按已还总额估算（见下一条）。请告诉我们这些状态的意思。",
+                      "{n} rows ({pct}) in the status column of {file} don't say how many days late (or use words we don't recognise), e.g. {vals}. Their days late are estimated from the total paid (next item). Please tell us what these statuses mean."),
+ "est_dpd": ("没有还款明细，所以 {n} 笔贷款在数据日（{d}）的逾期天数是估算的：按放款日、期限和还款频率重建还款计划（{how}），把「{paid}」（已还总额）从最早一期往后冲，第一期到期没还够的应还日到数据日的天数，就是逾期天数（估出逾期 30 天以上的 {late} 笔）。这是估算：部分还款、罚息和费用都会让它有偏差，各批次的当前逾期率请当作大致水平看；要准确的数字请发还款明细或每月状态表。",
+             "There is no repayment detail, so the days late of {n} loans on the data date ({d}) are estimated: each loan's schedule is rebuilt from its disbursement date, term and payment frequency ({how}), '{paid}' (the total paid) is applied to it oldest installment first, and the days from the first installment due and not covered to the data date are its days late ({late} loans come out 30+ days late). It is an estimate: partial payments, penalties and fees all shift it, so read each vintage's current delinquency as a rough level; send repayment detail or monthly status tables for exact figures."),
+ "est_dpd_last": ("有 {n} 笔贷款的「{col}」（最近还款日）和估算对不上：60 天以上没还款却估成逾期不到 30 天，或者最近 30 天内还过款却估成逾期 90 天以上。可能是提前多还了、或者「已还」里含罚息和费用；分析师可以抽几笔核对。",
+                  "For {n} loans '{col}' (latest payment) disagrees with the estimate: no payment for 60+ days but under 30 days late, or a payment in the last 30 days but 90+ days late. Prepayments, or penalties and fees inside the total paid, can do this; the analyst can check a few."),
+ "est_bal_total": ("「{col}」看起来是剩下的应还总额（本金 + 利息，{n} 笔和重建计划的剩余应还总额对得上），所以这些贷款的余额改用重建计划里还没还的本金。请确认这一列的含义。",
+                   "'{col}' looks like what is left of the total to repay (principal + interest; {n} loans match the rebuilt schedule's remaining total), so these loans' balance is the principal not yet repaid on the rebuilt schedule. Please confirm what the column holds."),
+ "est_how_rate": ("每期应还 = 本金 ÷ 期数 + 按合同利率算的利息", "each installment = principal / number of installments + interest at the contract rate"),
  "status_unknown_days": ("有 {n} 行只写了「逾期」，没写逾期几天，先按逾期 1–30 天算，DPD30+ 可能偏低。", "{n} rows say only 'overdue' with no days; counted as 1–30 days late, so DPD30+ may be understated."),
  "status_scheme": ("状态是五级分类（Kol），按 {scheme} 口径的默认对照表换算成逾期档位，请和你方确认：{table}。（分析师：对照表在 template/kol_mapping.csv，客户确认的版本用 --kol-map 传入。）",
                    "Statuses are collectibility grades (Kol), mapped with the default {scheme} table; please confirm: {table}. (Analyst: table in template/kol_mapping.csv; pass the client's confirmed version with --kol-map.)"),
@@ -432,6 +441,11 @@ M_ID = {
  "snap_dates_asof": "tanggal data (satu tanggal untuk semua baris)",
  "status_unrec": "{n} baris ({pct}) di kolom status {file} memakai kata yang tidak kami kenali, misalnya {vals}. Mohon beri tahu berapa hari keterlambatan untuk masing-masing.",
  "status_unrec_hist": "{n} baris ({pct}) di kolom status {file} memakai kata yang tidak kami kenali, misalnya {vals}. Keterlambatan dihitung dari catatan pembayaran, jadi baris ini hanya tidak ikut dalam pencocokan dengan kolom status dan pinjamannya tetap masuk laporan. Mohon beri tahu arti status tersebut.",
+ "status_unrec_est": "{n} baris ({pct}) di kolom status {file} tidak menyebut jumlah hari keterlambatan (atau memakai kata yang tidak kami kenali), misalnya {vals}. Hari keterlambatannya diperkirakan dari total yang sudah dibayar (butir berikutnya). Mohon beri tahu arti status tersebut.",
+ "est_dpd": "Tidak ada rincian pembayaran, jadi hari keterlambatan {n} pinjaman pada tanggal data ({d}) diperkirakan: jadwal angsuran setiap pinjaman disusun ulang dari tanggal pencairan, tenor, dan frekuensi pembayarannya ({how}), lalu '{paid}' (total yang sudah dibayar) dialokasikan mulai dari cicilan tertua; jumlah hari dari jatuh tempo cicilan pertama yang belum tertutup sampai tanggal data adalah hari keterlambatannya ({late} pinjaman terlambat 30 hari atau lebih). Ini perkiraan: pembayaran sebagian, denda, dan biaya membuatnya bergeser, jadi baca keterlambatan saat ini per vintage sebagai tingkat kasar; kirim rincian pembayaran atau tabel status bulanan untuk angka yang tepat.",
+ "est_dpd_last": "Untuk {n} pinjaman, '{col}' (pembayaran terakhir) tidak cocok dengan perkiraan: tidak ada pembayaran selama 60 hari atau lebih tetapi terlambat kurang dari 30 hari, atau ada pembayaran dalam 30 hari terakhir tetapi terlambat 90 hari atau lebih. Pelunasan lebih awal, atau denda dan biaya di dalam total yang dibayar, bisa menyebabkannya; analis dapat memeriksa beberapa pinjaman.",
+ "est_bal_total": "'{col}' tampaknya sisa total yang harus dibayar (pokok + bunga; {n} pinjaman cocok dengan sisa total pada jadwal yang disusun ulang), jadi saldo pinjaman ini memakai pokok yang belum dibayar pada jadwal yang disusun ulang. Mohon konfirmasi isi kolom ini.",
+ "est_how_rate": "cicilan = pokok / jumlah cicilan + bunga sesuai suku bunga kontrak",
  "status_unknown_days": "{n} baris hanya menulis 'terlambat' tanpa jumlah hari; dihitung terlambat 1–30 hari, sehingga DPD30+ mungkin terlalu rendah.",
  "status_scheme": "Status berupa kolektibilitas (Kol), dikonversi dengan tabel bawaan {scheme}; mohon konfirmasi: {table}. (Analis: tabel di template/kol_mapping.csv; berikan versi yang sudah dikonfirmasi klien dengan --kol-map.)",
  "bal_est": "Tidak ada sisa pokok; diperkirakan dari jadwal cicilan anuitas (pinjaman yang terlambat dimundurkan sesuai bulan tunggakan). Mohon kirim sisa pokok jika memungkinkan.",
@@ -1419,8 +1433,8 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
                                  and canon_tokens(c) & {"amount", "balance", "principal", "interest", "fee"}):
                 cands.append((s, fld["field"], c))
     for s, f, c in sorted(cands, key=lambda x: -x[0]):
-        if f == "total_payable":   # matched last, and only in a loan list ("Amaun Diterima" in a payment record is not it)
-            continue
+        if f in ("total_payable", "paid_to_date", "last_payment_date"):   # total_payable matched last, only in a loan list
+            continue          # ("Amaun Diterima" in a payment record is not it); paid to date / last payment: by name only
         if f in mapping or c in used or not type_ok(df[c], byname[f]) or not fuzzy_ok(df[c], f, c):
             continue
         if f in ("loan_id", "customer_id") and is_row_number(df[c], c):
@@ -1981,6 +1995,62 @@ def reconstruct_schedule(lo, led, mode="auto", tol=0.01, rtol=0.01, ll_head=None
         st["how"] = "total"
     return rp, st
 
+def estimate_dpd_from_paid(sn, lo, as_of, mode, origcol, L, add):
+    """A loan list with no repayment detail, where the status gives no days late ("Open"): rebuild each loan's implied
+    schedule (as reconstruct_schedule does for a collections ledger: installment amount or total to repay from the loan
+    list, maturity / first due date, payment frequency) and apply the total paid so far ("Paid") to it as one payment,
+    oldest installment first. The first installment due by the data date and not covered gives the days late. The latest
+    payment date ("Last Repayment") is only a cross-check."""
+    m_ = sn["_est"].values
+    le = lo[lo["loan_id"].isin(set(sn.loc[m_, "loan_id"]))].copy()
+    paid = le["ll_paid"].fillna(0.0)
+    when = le["ll_lastpay"].where(le["ll_lastpay"].notna() & (le["ll_lastpay"] <= as_of), as_of)
+    when = pd.concat([when, le["origination_date"]], axis=1).max(axis=1)
+    pay = pd.DataFrame({"loan_id": le["loan_id"].values, "payment_date": when.values, "amount": paid.values})
+    pay = pay[pay["amount"] > 0]
+    if pay.empty:
+        pay = pd.DataFrame({"loan_id": le["loan_id"].values[:1], "payment_date": [le["origination_date"].iloc[0]], "amount": [0.0]})
+    rp_e, st_e = reconstruct_schedule(le, pay, mode, ll_head={"ll_inst": origcol.get("ll_due_amount"), "ll_due": origcol.get("ll_due_date")})
+    owed = rp_e["due_principal"] + rp_e["due_interest"]
+    got = rp_e["paid_principal"] + rp_e["paid_interest"]
+    short = (rp_e["due_date"] <= as_of) & (got < owed * 0.99 - 1)
+    first_short = rp_e[short].groupby("loan_id")["due_date"].min()
+    dpd_e = (as_of - first_short).dt.days
+    est = sn.loc[m_, "loan_id"].map(dpd_e).fillna(0).astype(float).values
+    sn = sn.copy()
+    sn.loc[m_, "dpd"] = est
+    sn.loc[m_, "bucket"] = bucket_of(est)
+    # the balance on such lists is often what is left of the total to repay (principal + interest): if it fits that better
+    # than the principal left on the rebuilt schedule, use the schedule's principal (balances weigh the delinquency ratios)
+    g = rp_e.assign(pl=(rp_e["due_principal"] - rp_e["paid_principal"]).clip(lower=0), tl=(owed - got).clip(lower=0)).groupby("loan_id")[["pl", "tl"]].sum()
+    b_ = sn.loc[m_, "bal"].values
+    pl, tl = sn.loc[m_, "loan_id"].map(g["pl"]).values, sn.loc[m_, "loan_id"].map(g["tl"]).values
+    ok_ = pd.notna(b_) & (pl > 1) & (tl > pl * 1.02)
+    if ok_.sum() >= 30:
+        e_p = np.nanmedian(np.abs(b_[ok_] / pl[ok_] - 1)); e_t = np.nanmedian(np.abs(b_[ok_] / tl[ok_] - 1))
+        if e_t < 0.05 and e_t < e_p:
+            nb = sn["bal"].to_numpy(dtype=float, copy=True)
+            nb[np.where(m_)[0]] = np.where(pd.notna(pl), pl, b_).astype(float)
+            sn["bal"] = nb
+            add("confirm", "est_bal_total", col=origcol.get("outstanding_principal", "outstanding_principal"), n=f"{int(ok_.sum()):,}")
+    if sn.loc[m_, "bal"].isna().all():
+        nb = sn["bal"].to_numpy(dtype=float, copy=True); nb[np.where(m_)[0]] = pl; sn["bal"] = nb
+    # cross-check with the latest payment: no payment for 60+ days but the estimate says under 30 days late, or the other way
+    lp = sn.loc[m_, "loan_id"].map(le.set_index("loan_id")["ll_lastpay"])
+    left_ = sn.loc[m_, "loan_id"].map((owed - got).clip(lower=0).groupby(rp_e["loan_id"]).sum()).fillna(0).values > 1
+    gap = (as_of - pd.to_datetime(lp)).dt.days
+    off = int((left_ & (((gap > 60) & (est < 30)) | ((gap < 30) & (est >= 90)))).sum()) if lp.notna().any() else 0
+    tcol = origcol.get("ll_total_payable") or origcol.get("ll_due_amount")
+    how = T("ledger_how_total", L, col=tcol) if st_e.get("how") == "total" and tcol else \
+        T("ledger_how_list", L, col=origcol.get("ll_due_amount")) if st_e.get("how") == "list" and origcol.get("ll_due_amount") else \
+        T("est_how_rate", L)
+    add("confirm", "est_dpd", n=f"{int(m_.sum()):,}", d=as_of.strftime("%Y-%m-%d"), paid=origcol.get("ll_paid_to_date", "paid_to_date"), how=how,
+        late=f"{int((est >= 30).sum()):,}")
+    if off:
+        add("fyi", "est_dpd_last", n=f"{off:,}", col=origcol.get("ll_last_payment_date", "last_payment_date"))
+    return sn
+
+
 # ---------------------------------------------------------------- metrics + charts
 def first_look(perf, rp, lo, as_of, min_n=30):
     p = perf.copy()
@@ -2250,16 +2320,24 @@ def main(argv=None):
     # is a loan-list field too: it sizes the installments when there is no installment amount, and on installment rows
     # (a schedule) it is not used. A due date on a loan list with no term column also gives the term (maturity - start).
     for t in tables:
+        for f, g in (("paid_to_date", "paid_amount"), ("last_payment_date", "payment_date")):
+            if f in t["map"] and ("loans" not in t["groups"] or "repayments" in t["groups"]):   # on payment rows: that row's amount paid / date
+                c = t["map"].pop(f); how_ = t["how"].pop(f, None); sc_ = t["score"].pop(f, None)
+                if g not in t["map"]:
+                    t["map"][g], t["how"][g], t["score"][g] = c, how_, sc_
+                elif c not in t["map"].values() and c not in t["unused"]:
+                    t["unused"].append(c)
         if "total_payable" in t["map"] and "repayments" in t["groups"]:
             t["how"].pop("total_payable", None); t["score"].pop("total_payable", None)
             c = t["map"].pop("total_payable")
             if c not in t["map"].values() and c not in t["unused"]:
                 t["unused"].append(c)
         if "loans" in t["groups"] and "repayments" not in t["groups"]:
-            for f in [f for f in ("due_date", "due_amount", "due_principal", "due_interest", "total_payable") if f in t["map"]]:
+            for f in [f for f in ("due_date", "due_amount", "due_principal", "due_interest", "total_payable", "paid_to_date",
+                                  "last_payment_date") if f in t["map"]]:
                 how_ = t["how"].pop(f, None); t["score"].pop(f, None)
                 c = t["map"].pop(f)
-                if f in ("due_date", "due_amount", "total_payable"):
+                if f in ("due_date", "due_amount", "total_payable", "paid_to_date", "last_payment_date"):
                     t.setdefault("llmap", {})[f] = c
                     t.setdefault("llhow", {})[f] = how_
                 elif c not in t["map"].values() and c not in t["unused"]:
@@ -2409,7 +2487,8 @@ def main(argv=None):
         add("must", "no_history")
     # no term column but a due date on the loan list: the term may come from it (worked out after the dates are read)
     term_from_due = "loan_term" not in raw["loans"].columns and "ll_due_date" in raw["loans"].columns
-    ll_cols = [origcol[k] for k in ("ll_due_amount", "ll_due_date", "ll_total_payable") if k in raw["loans"].columns and k in origcol
+    ll_cols = [origcol[k] for k in ("ll_due_amount", "ll_due_date", "ll_total_payable", "ll_paid_to_date", "ll_last_payment_date")
+               if k in raw["loans"].columns and k in origcol
                and not (k == "ll_due_date" and term_from_due)]
     if ll_cols and level in ("full", "snapshots"):
         notes.append(T("ll_unused", L, cols=q(ll_cols), what=T("ll_what_full" if level == "full" else "ll_what_snap", L)))
@@ -2521,12 +2600,13 @@ def main(argv=None):
                        new=pct(int((plc == 1).sum()), int(plc.notna().sum()))))
     # the loan list's installment amount and first/last due date: read quietly (only a problem with them is reported),
     # under the lender's own header name
-    for f_, dst in (("ll_due_amount", "ll_inst"), ("ll_due_date", "ll_due"), ("ll_total_payable", "ll_total")):
+    for f_, dst in (("ll_due_amount", "ll_inst"), ("ll_due_date", "ll_due"), ("ll_total_payable", "ll_total"),
+                    ("ll_paid_to_date", "ll_paid"), ("ll_last_payment_date", "ll_lastpay")):
         if not has("loans", f_):
-            lo[dst] = pd.NaT if dst == "ll_due" else np.nan
+            lo[dst] = pd.NaT if dst in ("ll_due", "ll_lastpay") else np.nan
             continue
         n0, i0 = len(notes), len(issues)
-        lo[dst] = dates("loans", f_)[0] if dst == "ll_due" else nums("loans", f_) * a.amount_scale
+        lo[dst] = dates("loans", f_)[0] if dst in ("ll_due", "ll_lastpay") else nums("loans", f_) * a.amount_scale
         del notes[n0:]
         hc_ = origcol.get(f_, f_)
         issues[i0:] = [(lv, tx.replace(f_, hc_)) for lv, tx in issues[i0:]]
@@ -2669,6 +2749,11 @@ def main(argv=None):
             add("confirm", "arrears_months", col=origcol.get("arrears_months", "arrears_months"))
         sb = pd.Series(np.nan, index=sn.index); wo = pd.Series(False, index=sn.index)
         hist_ = raw["repayments"] is not None or raw["ledger"] is not None
+        # one loan list, no repayment detail, but the total paid so far ("Paid"): where the status gives no days late
+        # ("Open", "Active", "Past Due"), the days late are estimated from it below
+        est_ = not hist_ and not has(S, "dpd") and "ll_paid" in lo.columns and lo["ll_paid"].notna().mean() >= 0.8 \
+            and not has(S, "snapshot_date") and sname.nunique() <= 1
+        est_need = pd.Series(False, index=sn.index)
         n_unk = 0
         for f_, kn in (("status", False), ("collectibility", True)):
             if not has(S, f_):
@@ -2678,12 +2763,16 @@ def main(argv=None):
             if unrec.any() and not has(S, "dpd"):
                 vals_ = col(S, f_)[unrec].value_counts().head(5).index.tolist()
                 # with repayment records the status column is only a cross-check: words like "Open" (active, no days) don't stop the run
-                add("confirm" if (unrec.mean() < 0.2 or hist_) else "must", "status_unrec_hist" if hist_ else "status_unrec",
+                add("confirm" if (unrec.mean() < 0.2 or hist_ or est_) else "must",
+                    "status_unrec_hist" if hist_ else "status_unrec_est" if est_ else "status_unrec",
                     file=tables_label(raw[S]["_tbl"], L), n=f"{int(unrec.sum()):,}", pct=pct(int(unrec.sum()), len(b_)), vals=q(vals_))
             if not has(S, "dpd") and (kn or col(S, f_).str.contains(r"(?i)\bkol|lancar|macet|diragukan|perhatian").mean() > 0.3):
                 add("confirm", "status_scheme", scheme=a.kol_scheme, table=kol_text(a.kol_scheme, L))
             sb = sb.fillna(b_); wo = wo | w_
-            n_unk += int((u_ & sn["dpd"].isna()).sum())
+            if est_:
+                est_need |= (unrec | u_ | (blank_ & b_.isna())).values
+            else:
+                n_unk += int((u_ & sn["dpd"].isna()).sum())
         if n_unk:
             add("confirm", "status_unknown_days", n=f"{n_unk:,}")
         sn["bucket"] = np.where(sn["dpd"].notna(), bucket_of(sn["dpd"].fillna(0).values), sb)
@@ -2693,6 +2782,7 @@ def main(argv=None):
             wo = wo | fw.isin(FLAG_TRUE) | parse_status(fw)[1]
         sn["wo"] = wo
         sn.loc[sn["wo"], "bucket"] = 7
+        sn["_est"] = est_need.values & ~sn["wo"].values & ~sn["bucket"].eq(99).values
         sn["bal"] = nums(S, "outstanding_principal") * a.amount_scale if has(S, "outstanding_principal") else np.nan
         sn["int_paid"] = nums(S, "paid_interest_month") * a.amount_scale if has(S, "paid_interest_month") else np.nan
         if has(S, "status"):   # cancelled / rejected / void loans were never really lent: leave them out
@@ -2702,7 +2792,7 @@ def main(argv=None):
                 add("fyi", "cancelled", n=f"{len(cids):,}", vals=q(col(S, "status")[canc].value_counts().head(3).index.tolist()))
                 sn = sn[~sn["loan_id"].isin(cids)]
                 lo = lo[~lo["loan_id"].isin(cids)].reset_index(drop=True)
-        unrec_ids = set(sn.loc[sn["bucket"].isna() & sn["dpd"].isna(), "loan_id"])
+        unrec_ids = set(sn.loc[sn["bucket"].isna() & sn["dpd"].isna() & ~sn["_est"], "loan_id"])
         sn = sn[~sn["loan_id"].isin(unrec_ids)]
         if unrec_ids and not hist_:   # with repayment records the loans stay; only their status rows leave the cross-check
             lo = lo[~lo["loan_id"].isin(unrec_ids)].reset_index(drop=True)
@@ -2720,7 +2810,8 @@ def main(argv=None):
         as_of, how = sn["snapshot_date"].max(), ("latest status date" if L == "en" else "取最新的状态日期")
     else:
         cands = [lo["origination_date"].max()] + ([rp["payment_date"].max()] if level == "full" else []) + \
-                ([led["payment_date"].max()] if level == "ledger" else [])
+                ([led["payment_date"].max()] if level == "ledger" else []) + \
+                ([lo["ll_lastpay"].max()] if level == "snapshots" and sn["_est"].any() and lo["ll_lastpay"].notna().any() else [])
         as_of = max(c for c in cands if pd.notna(c))
         how = "latest date in the data" if L == "en" else "取数据里最晚的日期"
         add("confirm", "asof_guess")
@@ -3082,6 +3173,8 @@ def main(argv=None):
                         add("confirm", "bal_interest", n=f"{int(over.sum()):,}", pct=pct(int(over.sum()), len(f0)), col=bcol, ratio=r_med, exp=e_med)
                     else:
                         add("confirm", "bal_over", n=f"{int(over.sum()):,}", pct=pct(int(over.sum()), len(f0)), col=bcol, ratio=r_med)
+        if sn["_est"].any():
+            sn = estimate_dpd_from_paid(sn, lo, as_of, a.ledger_install, origcol, L, add)
         perf, st = build_from_snapshots(lo, sn, last_ord, a.writeoff_dpd, single=(level == "status_only"))
         if level == "status_only" and len(lo) >= 30:
             # a list of open loans only (nothing paid off, but loans old enough to have been repaid): older vintages look worse

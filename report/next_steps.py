@@ -18,6 +18,7 @@ rolling baseline and require two periods in a row, so one noisy month does not r
 # ======================================================================== text
 T = {
 "en": {
+  "intro_noq": "Under each recommendation, **How to do it** gives the first step, what to watch, when to act and how often to look. The thresholds are starting points drafted from your own current levels; adjust them as you learn. To get the numbers each month, run this diagnostic again on the new month's export with the same settings and read the tables/ folder.",
   "intro": "Under each recommendation, **How to do it** gives the first step, what to watch, when to act and how often to look. The thresholds are starting points drafted from your own current levels; adjust them as you learn. There are two ways to get the numbers each month: run this diagnostic again on the new month's export with the same settings and read the tables/ folder, or run the queries in appendix B in your own database.",
   "how": "How to do it",
   "do": "First step:", "watch": "Watch:", "act": "When to act:", "freq": "How often:",
@@ -100,6 +101,7 @@ T = {
   "q_collect": "Daily early collections list: installments 1–10 days past due and not fully paid",
 },
 "zh": {
+  "intro_noq": "每条建议下面的「怎么做」写了第一步、盯什么、什么时候动、多久看一次。阈值是按你方现在的水平起草的起点，用一段时间后可以按经验调整。每月的数字：用新一个月导出的文件、同样的参数把这份诊断再跑一次，看 tables/ 文件夹里的表。",
   "intro": "每条建议下面的「怎么做」写了第一步、盯什么、什么时候动、多久看一次。阈值是按你方现在的水平起草的起点，用一段时间后可以按经验调整。每月的数字有两种拿法：用新一个月导出的文件、同样的参数把这份诊断再跑一次，看 tables/ 文件夹里的表；或者在你方数据库里跑附录 B 的查询。",
   "how": "怎么做",
   "do": "第一步：", "watch": "盯什么：", "act": "什么时候动：", "freq": "多久看一次：",
@@ -182,6 +184,7 @@ T = {
   "q_collect": "每日早期催收名单：逾期 1–10 天且没还清的分期",
 },
 "id": {
+  "intro_noq": "Di bawah setiap rekomendasi, **Cara menjalankannya** memuat langkah pertama, apa yang dipantau, kapan bertindak, dan seberapa sering dilihat. Ambang batasnya adalah titik awal yang disusun dari tingkat Anda saat ini; sesuaikan seiring pengalaman. Untuk mendapatkan angkanya setiap bulan, jalankan diagnostik ini lagi pada ekspor bulan baru dengan pengaturan yang sama lalu baca folder tables/.",
   "intro": "Di bawah setiap rekomendasi, **Cara menjalankannya** memuat langkah pertama, apa yang dipantau, kapan bertindak, dan seberapa sering dilihat. Ambang batasnya adalah titik awal yang disusun dari tingkat Anda saat ini; sesuaikan seiring pengalaman. Ada dua cara mendapatkan angkanya setiap bulan: jalankan diagnostik ini lagi pada ekspor bulan baru dengan pengaturan yang sama lalu baca folder tables/, atau jalankan kueri di lampiran B pada basis data Anda sendiri.",
   "how": "Cara menjalankannya",
   "do": "Langkah pertama:", "watch": "Pantau:", "act": "Kapan bertindak:", "freq": "Seberapa sering:",

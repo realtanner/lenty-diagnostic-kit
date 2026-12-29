@@ -10,6 +10,7 @@ What changed in each version of the Lenty self-serve diagnostic kit. Each versio
 - Section 2: when the monthly snapshot has no balance column, the snapshot check says so instead of printing "nan%".
 - Unrecognised status words no longer stop the run or drop loans when there are repayment records: lateness comes from the repayments, and only those snapshot rows are left out of the status cross-check (section 2 still asks what the words mean).
 - Loan lists exported from Loandisk-style software: a "Repayment Cycle" column is read as the payment frequency, and a "Due" column that holds the total to repay (not the installment) is used as the total.
+- Loan list only, with a total-paid column ("Paid") and statuses that give no days late ("Open", "Active", "Defaulted"): the kit no longer stops. It rebuilds each loan's schedule (as for a collections ledger) and applies the total paid to it oldest installment first; the first installment due by the data date and not covered gives the days late. Section 2 says these are estimates. A "Last Repayment" column is the cross-check and, with no data date given, sets it. A balance column that is really the remaining total to repay is replaced by the schedule's principal left. Section 7 no longer points to appendix B when there are no queries for it.
 
 ## v0.1.5 (2026-12-29)
 
