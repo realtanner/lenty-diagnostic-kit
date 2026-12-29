@@ -592,6 +592,11 @@ for i, names in enumerate([
 
 STATUS_WORDS = [  # (pattern, bucket) checked in order; bucket 99 = paid off, -7 = written off, -1 = overdue (days unknown)
     (r"hapus ?buku|hapus ?kira|hapus ?tagih|write ?-?offs?|written ?-?off|charged? ?-?off|^w/?o$|\bloss\b|lugi", -7),
+    (r"核销|坏账|呆账", -7),
+    (r"结清|还清|已还完", 99),
+    (r"关注", "kol2"), (r"次级", "kol3"), (r"可疑", "kol4"), (r"损失", "kol5"),
+    (r"未逾期|正常|还款中|在贷|未到期|展期", 0),
+    (r"逾期|违约|催收|诉讼", -1),
     (r"\blunas|paid ?-?off|fully ?paid|^paid$|closed|^close$|settled|selesai|tutup|complete|bayad ?na|tapos|matured", 99),
     (r"restruktur|restructur|reschedul|penjadwalan ulang|direstrukturisasi|\br/?s\b", 0),
     (r"dalam perhatian khusus|\bdpk\b|special mention", "kol2"),
@@ -671,11 +676,63 @@ def unit_hint(col):
     return None
 
 # ---------------------------------------------------------------- reading
+# Chinese column headers (exports of Chinese-run lenders' systems): each word is read as the English words it means, so
+# "放款金额（元）" reads as loan_amount and "身份证号" as id_number (personal data). (Chinese header word, the English words it means), longest match first; shared by lenty_onboard.py and src/selfserve.ts
+ZH = [
+ ("借据编号", "loan no"), ("借据号", "loan no"), ("借据", "loan no"), ("贷款编号", "loan no"), ("贷款号", "loan no"), ("贷款账号", "loan no"),
+ ("订单编号", "loan no"), ("订单号", "loan no"), ("合同编号", "contract no"), ("合同号", "contract no"),
+ ("放款日期", "disbursement date"), ("放款时间", "disbursement date"), ("放款日", "disbursement date"), ("发放日期", "disbursement date"),
+ ("借款日期", "loan date"), ("起息日", "value date"),
+ ("放款金额", "loan amount"), ("发放金额", "loan amount"), ("借款金额", "loan amount"), ("贷款金额", "loan amount"), ("合同金额", "loan amount"),
+ ("借款本金", "loan amount"),
+ ("总期数", "number of repayments"), ("分期期数", "number of repayments"), ("借款期数", "number of repayments"), ("期数", "number of repayments"),
+ ("借款期限", "term"), ("贷款期限", "term"), ("期限", "term"),
+ ("年化利率", "annual rate"), ("年利率", "annual rate"), ("年化", "annual rate"), ("月利率", "monthly rate"), ("月息", "monthly rate"),
+ ("日利率", "daily rate"), ("日息", "daily rate"), ("利率", "interest rate"),
+ ("服务费", "service fee"), ("手续费", "admin fee"), ("管理费", "admin fee"), ("前置费用", "upfront fee"), ("砍头息", "upfront fee"),
+ ("产品名称", "product"), ("产品类型", "product"), ("产品", "product"), ("获客渠道", "channel"), ("来源渠道", "channel"), ("渠道", "channel"),
+ ("风险等级", "risk grade"), ("客户等级", "risk grade"), ("评级", "risk grade"),
+ ("是否复贷", "is repeat"), ("新老客", "customer type"), ("客户类型", "customer type"),
+ ("历史借款次数", "previous loan count"), ("借款次数", "previous loan count"), ("复贷次数", "previous loan count"),
+ ("客户编号", "customer id"), ("客户号", "customer id"), ("用户编号", "customer id"), ("用户", "customer"),
+ ("币种", "currency"), ("核销日期", "writeoff date"), ("核销金额", "writeoff amount"), ("是否核销", "is written off"),
+ ("申请日期", "application date"), ("申请时间", "application date"), ("还款频率", "payment frequency"),
+ ("期次", "installment no"), ("期号", "installment no"), ("第几期", "installment no"), ("当前期数", "installment no"), ("期序", "installment no"),
+ ("应还日期", "due date"), ("应还款日", "due date"), ("应还日", "due date"), ("计划还款日", "due date"), ("还款日", "due date"),
+ ("合同到期日", "maturity date"), ("到期日期", "maturity date"), ("到期日", "maturity date"),
+ ("应还本金", "principal due"), ("应还利息", "interest due"), ("应还总额", "amount due"), ("应还金额", "amount due"), ("每期应还", "amount due"),
+ ("月供", "amount due"),
+ ("实际还款日期", "payment date"), ("实际还款日", "payment date"), ("实还日期", "payment date"), ("实还时间", "payment date"),
+ ("还款日期", "payment date"), ("还款时间", "payment date"),
+ ("实还本金", "principal paid"), ("已还本金", "principal paid"), ("实还利息", "interest paid"), ("已还利息", "interest paid"),
+ ("实际还款金额", "amount paid"), ("实还金额", "amount paid"), ("实还总额", "amount paid"), ("还款金额", "amount paid"),
+ ("已还总额", "paid to date"), ("累计已还", "paid to date"), ("已还款总额", "paid to date"), ("已还金额", "paid to date"),
+ ("最近一次还款日期", "last payment date"), ("最近还款日期", "last payment date"), ("最近还款日", "last payment date"), ("最后还款日", "last payment date"),
+ ("逾期罚息", "late fee"), ("罚息", "late fee"), ("滞纳金", "late fee"), ("违约金", "late fee"),
+ ("逾期天数", "days past due"), ("逾期日数", "days past due"),
+ ("贷款状态", "loan status"), ("账户状态", "account status"), ("还款状态", "status"), ("状态", "status"), ("五级分类", "classification"),
+ ("剩余本金", "outstanding principal"), ("未还本金", "outstanding principal"), ("本金余额", "outstanding principal"), ("在贷余额", "outstanding balance"),
+ ("余额", "balance"), ("统计日期", "snapshot date"), ("数据日期", "snapshot date"), ("报表日期", "snapshot date"), ("快照日期", "snapshot date"),
+ ("借款人姓名", "borrower name"), ("客户姓名", "customer name"), ("姓名", "name"), ("借款人", "borrower"),
+ ("手机号码", "phone"), ("手机号", "phone"), ("联系电话", "phone"), ("电话", "phone"),
+ ("身份证号码", "id number"), ("身份证号", "id number"), ("证件号码", "id number"), ("证件号", "id number"), ("身份证", "id number"),
+ ("邮箱", "email"), ("家庭住址", "address"), ("住址", "address"), ("地址", "address"), ("出生日期", "date of birth"),
+ ("银行卡号", "bank account"), ("银行账号", "bank account"), ("工作单位", "employer"), ("配偶", "spouse"),
+ ("本金", "principal"), ("利息", "interest"), ("金额", "amount"), ("日期", "date"), ("编号", "no"),
+ ("元", ""), ("月", "months"), ("天", "days"),
+]
+ZH_MAP = dict(ZH)
+ZH_RE = re.compile("|".join(re.escape(k) for k, _ in sorted(ZH, key=lambda x: -len(x[0]))))
+CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+
 def norm(s):
-    s = str(s).strip().lower()
-    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+    s = unicodedata.normalize("NFKD", str(s).strip().lower())
+    if CJK_RE.search(s):
+        s = ZH_RE.sub(lambda m: " " + ZH_MAP[m.group(0)] + " ", s)
+    s = "".join(c for c in s if c.isascii() or "\u4e00" <= c <= "\u9fff")   # accents dropped (NFKD); other Chinese words kept
     s = s.replace("#", " no ")                     # "Loan #" = loan number, "Hulog #" = installment number
-    s = re.sub(r"[^0-9a-z]+", "_", s)
+    s = re.sub(r"[^0-9a-z\u4e00-\u9fff]+", "_", s)
     return s.strip("_")
 
 def load_spec(path):
@@ -1320,12 +1377,12 @@ def tenure_of(v, header=""):
     x = str(v).strip().lower()
     if not x or x in ("nan", "none", "-"):
         return ""
-    if re.search(r"repeat|ulang|lama|existing|returning|\bold\b|\bro\b|top ?up|renewal|luma|dati", x):
+    if re.search(r"repeat|ulang|lama|existing|returning|\bold\b|\bro\b|top ?up|renewal|luma|dati|老客|复贷|续贷", x):
         return "repeat"
-    if re.search(r"\bnew\b|baru|first|bago|fresh|\bntb\b", x):
+    if re.search(r"\bnew\b|baru|first|bago|fresh|\bntb\b|新客|首贷", x):
         return "new"
-    yes = x in ("1", "y", "yes", "ya", "true", "t", "oo")
-    no = x in ("0", "n", "no", "tidak", "false", "f", "hindi", "bukan")
+    yes = x in ("1", "y", "yes", "ya", "true", "t", "oo", "是")
+    no = x in ("0", "n", "no", "tidak", "false", "f", "hindi", "bukan", "否")
     if not (yes or no):
         return ""
     h = norm(header)

@@ -27,6 +27,9 @@ FONTS = {
 FONTS["id"] = FONTS["en"]   # Indonesian: Latin script, same fonts as English
 
 
+CJK_RUN = re.compile(r"[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]+")
+
+
 def cjk_font_available():
     return any(os.path.exists(reg) for reg, _ in FONTS["zh"])
 
@@ -66,12 +69,18 @@ def render(md_path, pdf_path, lang="en", title="Report", footer="Lenty AI"):
         "code": ParagraphStyle("code", fontName=R if lang == "zh" else "Courier", fontSize=6.9, leading=8.6,
                                leftIndent=4, backColor=colors.HexColor("#f4f6f8"), borderPadding=4, spaceBefore=2, spaceAfter=10),
     }
+    text = md_path.read_text()
+    # an English or Indonesian report can still hold Chinese: a lender's own column names (section 2) or values. Those runs
+    # are set in the CJK font where there is one, so they don't come out as blanks.
+    cjk = _fonts("zh")[0] if lang != "zh" and CJK_RUN.search(text) and cjk_font_available() else None
     def inline(s):
         s = escape(s)
         s = re.sub(r"\*\*(.+?)\*\*", rf'<font name="{B}">\1</font>', s)
+        if cjk:
+            s = CJK_RUN.sub(lambda m: f'<font name="{cjk}">{m.group(0)}</font>', s)
         return s
     W = A4[0] - 3.4 * cm
-    flow, lines, i = [], md_path.read_text().splitlines(), 0
+    flow, lines, i = [], text.splitlines(), 0
     while i < len(lines):
         l = lines[i]
         if l.startswith("# "):
@@ -84,7 +93,8 @@ def render(md_path, pdf_path, lang="en", title="Report", footer="Lenty AI"):
             code, i = [], i + 1
             while i < len(lines) and not lines[i].startswith("```"):
                 code.append(lines[i]); i += 1
-            flow.append(Preformatted("\n".join(code), st["code"]))
+            cst = st["code"] if not (cjk and CJK_RUN.search("\n".join(code))) else ParagraphStyle("code_cjk", parent=st["code"], fontName=cjk)
+            flow.append(Preformatted("\n".join(code), cst))
         elif l.strip() == "<!-- pagebreak -->":
             flow.append(PageBreak())
         elif l.startswith("|"):
