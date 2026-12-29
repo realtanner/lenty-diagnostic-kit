@@ -2,7 +2,7 @@
 
 What changed in each version of the Lenty self-serve diagnostic kit. Each version is a git tag and a GitHub release with the same notes. To check that your copy matches a version, see "Version and checksums" in the README.
 
-## v0.1.5 (unreleased)
+## v0.1.5 (2026-12-29)
 
 v0.1.4 was not released on its own; everything planned for it is in this version.
 
