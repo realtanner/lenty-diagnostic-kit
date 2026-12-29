@@ -265,6 +265,8 @@ M.update({
  "snap_dates_asof": ("数据截止日（所有行同一天）", "the data date (one date for all rows)"),
  "status_unrec": ("{file} 的状态列有 {n} 行（{pct}）的写法认不出来（这些贷款先不算），例如：{vals}。请告诉我们这些状态各代表逾期多少天；如果是 Kol 分级，可能要换 --kol-scheme 或在对照表里补上。",
                   "{n} rows ({pct}) in the status column of {file} use words we don't recognise, e.g. {vals}. Please tell us how many days late each means."),
+ "status_unrec_hist": ("{file} 的状态列有 {n} 行（{pct}）的写法认不出来，例如：{vals}。逾期是按还款记录算的，所以这些行只是不参加和状态列的核对，贷款照常进报告。请告诉我们这些状态的意思。",
+                       "{n} rows ({pct}) in the status column of {file} use words we don't recognise, e.g. {vals}. Lateness comes from the repayment records, so these rows are only left out of the status cross-check and the loans stay in the report. Please tell us what these statuses mean."),
  "status_unknown_days": ("有 {n} 行只写了「逾期」，没写逾期几天，先按逾期 1–30 天算，DPD30+ 可能偏低。", "{n} rows say only 'overdue' with no days; counted as 1–30 days late, so DPD30+ may be understated."),
  "status_scheme": ("状态是五级分类（Kol），按 {scheme} 口径的默认对照表换算成逾期档位，请和你方确认：{table}。（分析师：对照表在 template/kol_mapping.csv，客户确认的版本用 --kol-map 传入。）",
                    "Statuses are collectibility grades (Kol), mapped with the default {scheme} table; please confirm: {table}. (Analyst: table in template/kol_mapping.csv; pass the client's confirmed version with --kol-map.)"),
@@ -429,6 +431,7 @@ M_ID = {
  "snap_dates_col": "kolom tanggal status",
  "snap_dates_asof": "tanggal data (satu tanggal untuk semua baris)",
  "status_unrec": "{n} baris ({pct}) di kolom status {file} memakai kata yang tidak kami kenali, misalnya {vals}. Mohon beri tahu berapa hari keterlambatan untuk masing-masing.",
+ "status_unrec_hist": "{n} baris ({pct}) di kolom status {file} memakai kata yang tidak kami kenali, misalnya {vals}. Keterlambatan dihitung dari catatan pembayaran, jadi baris ini hanya tidak ikut dalam pencocokan dengan kolom status dan pinjamannya tetap masuk laporan. Mohon beri tahu arti status tersebut.",
  "status_unknown_days": "{n} baris hanya menulis 'terlambat' tanpa jumlah hari; dihitung terlambat 1–30 hari, sehingga DPD30+ mungkin terlalu rendah.",
  "status_scheme": "Status berupa kolektibilitas (Kol), dikonversi dengan tabel bawaan {scheme}; mohon konfirmasi: {table}. (Analis: tabel di template/kol_mapping.csv; berikan versi yang sudah dikonfirmasi klien dengan --kol-map.)",
  "bal_est": "Tidak ada sisa pokok; diperkirakan dari jadwal cicilan anuitas (pinjaman yang terlambat dimundurkan sesuai bulan tunggakan). Mohon kirim sisa pokok jika memungkinkan.",
@@ -1874,6 +1877,9 @@ def reconstruct_schedule(lo, led, mode="auto", tol=0.01, rtol=0.01, ll_head=None
             if amt * 0.98 <= li * n <= amt * 4:          # the installment the loan list states: principal + interest
                 tot_int, from_list = max(li * n - amt, 0.0), True
                 st["ll_inst"] += 1
+            elif n > 1 and amt * 0.999 <= li <= amt * 4:  # "Due" in some systems (Loandisk) is the total to repay
+                tot_int, from_list = li - amt, True
+                st["ll_total"] += 1
             else:
                 st["ll_inst_bad"] += 1
         elif "ll_inst" in lo.columns and lo["ll_inst"].notna().any():
@@ -2662,6 +2668,7 @@ def main(argv=None):
             sn["dpd"] = np.where(am > 0, am * 30 - 15, np.where(am.notna(), 0, np.nan))
             add("confirm", "arrears_months", col=origcol.get("arrears_months", "arrears_months"))
         sb = pd.Series(np.nan, index=sn.index); wo = pd.Series(False, index=sn.index)
+        hist_ = raw["repayments"] is not None or raw["ledger"] is not None
         n_unk = 0
         for f_, kn in (("status", False), ("collectibility", True)):
             if not has(S, f_):
@@ -2670,8 +2677,9 @@ def main(argv=None):
             unrec = b_.isna() & ~blank_ & ~col(S, f_).str.contains(CANCEL_RE, na=False)
             if unrec.any() and not has(S, "dpd"):
                 vals_ = col(S, f_)[unrec].value_counts().head(5).index.tolist()
-                add("confirm" if unrec.mean() < 0.2 else "must", "status_unrec", file=tables_label(raw[S]["_tbl"], L), n=f"{int(unrec.sum()):,}",
-                    pct=pct(int(unrec.sum()), len(b_)), vals=q(vals_))
+                # with repayment records the status column is only a cross-check: words like "Open" (active, no days) don't stop the run
+                add("confirm" if (unrec.mean() < 0.2 or hist_) else "must", "status_unrec_hist" if hist_ else "status_unrec",
+                    file=tables_label(raw[S]["_tbl"], L), n=f"{int(unrec.sum()):,}", pct=pct(int(unrec.sum()), len(b_)), vals=q(vals_))
             if not has(S, "dpd") and (kn or col(S, f_).str.contains(r"(?i)\bkol|lancar|macet|diragukan|perhatian").mean() > 0.3):
                 add("confirm", "status_scheme", scheme=a.kol_scheme, table=kol_text(a.kol_scheme, L))
             sb = sb.fillna(b_); wo = wo | w_
@@ -2696,7 +2704,7 @@ def main(argv=None):
                 lo = lo[~lo["loan_id"].isin(cids)].reset_index(drop=True)
         unrec_ids = set(sn.loc[sn["bucket"].isna() & sn["dpd"].isna(), "loan_id"])
         sn = sn[~sn["loan_id"].isin(unrec_ids)]
-        if unrec_ids:
+        if unrec_ids and not hist_:   # with repayment records the loans stay; only their status rows leave the cross-check
             lo = lo[~lo["loan_id"].isin(unrec_ids)].reset_index(drop=True)
         if lo.empty:
             add("must", "no_loans_left", why="status not recognised" if L == "en" else "状态认不出来")

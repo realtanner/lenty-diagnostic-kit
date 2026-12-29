@@ -8,6 +8,8 @@ What changed in each version of the Lenty self-serve diagnostic kit. Each versio
 - Loan status words from common loan software: "Defaulted", "In default", "Missed repayment", "Past maturity" and "Gagal bayar" are read as overdue (days unknown); "Not defaulted" as current. Rates written with a capitalised unit ("5% / Month", "36% P.A.") are read.
 - Indonesian report for Philippine or Malaysian books: the industry comparison text is now in Indonesian too.
 - Section 2: when the monthly snapshot has no balance column, the snapshot check says so instead of printing "nan%".
+- Unrecognised status words no longer stop the run or drop loans when there are repayment records: lateness comes from the repayments, and only those snapshot rows are left out of the status cross-check (section 2 still asks what the words mean).
+- Loan lists exported from Loandisk-style software: a "Repayment Cycle" column is read as the payment frequency, and a "Due" column that holds the total to repay (not the installment) is used as the total.
 
 ## v0.1.5 (2026-12-29)
 
