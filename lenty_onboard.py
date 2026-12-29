@@ -234,6 +234,18 @@ M.update({
  "term_due_bad": ("「{col}」大多为空或不晚于放款日，推不出期限。", "'{col}' is mostly blank or not after the disbursement date, so it does not give the term."),
  "term_due_short": ("「{col}」大多在放款后一个月左右，分不清是第一期应还日还是一个月到期的贷款，所以没有用来推期限；有期限列的话请一起发。",
                     "'{col}' is mostly about a month after disbursement, which could be the first due date or a one-month loan, so it was not used for the term; please send the term column if you have one."),
+ "term_due_mismatch": ("贷款清单的期限（「{tcol}」）和到期日（「{dcol}」）有 {n} 笔贷款对不上（占能核对的 {m} 笔的 {pct}；放款日到到期日的月数和期限相差超过一个半月）：{split}。例如{ex}。常见原因是展期、改期或录入错误。诊断一律按期限列计算（期限分组{sched}），这些贷款没有改动。请告诉我们它们是展期、改期还是录入错误；如果有标记展期或重组的列，我们可以把这些贷款单独拿出来看。",
+                       "In the loan list, the term ('{tcol}') and the maturity date ('{dcol}') disagree for {n} loans ({pct} of the {m} that could be checked; the months from disbursement to maturity differ from the term by more than one and a half months): {split}. For example: {ex}. The usual causes are extensions, rescheduling or entry errors. The diagnostic uses the term column throughout (term bands{sched}) and leaves these loans as they are. Please tell us whether they were extended, rescheduled or mistyped; if a column marks extended or restructured loans, we can look at them separately."),
+ "term_due_split": ("{nl} 笔到期日比期限晚、{ns} 笔比期限早", "for {nl} the maturity is later than the term implies, for {ns} earlier"),
+ "term_due_split_late": ("都是到期日比期限晚", "in all of them the maturity is later than the term implies"),
+ "term_due_split_early": ("都是到期日比期限早", "in all of them the maturity is earlier than the term implies"),
+ "term_due_ex": ("「{id}」期限 {t}、到期日在放款后 {m} 个月", "'{id}' has a term of {t} but matures {m} months after disbursement"),
+ "term_due_sched_ledger": ("和还款计划的期数；这些贷款的还款计划不按到期日对齐", " and the number of installments; these loans' schedules are not lined up to the maturity date"),
+ "term_due_notmat_ledger": ("，对不上的贷款的还款计划也不按这一列对齐", "; the loans that disagree do not have their schedules lined up to this date"),
+ "term_due_notmat": ("贷款清单的「{dcol}」有 {n} 笔贷款和期限（「{tcol}」）对不上（占能核对的 {m} 笔的 {pct}），而且{why}，所以这一列可能不是最后一期的到期日（比如是下一期应还日、状态日，或最近一次改期后的日期）。诊断按期限列计算{sched}。请告诉我们这一列是什么日期。",
+                     "In the loan list, '{dcol}' disagrees with the term ('{tcol}') for {n} loans ({pct} of the {m} that could be checked), and {why}, so this column is probably not the last installment's due date (it may be the next due date, a status date, or the date after the latest rescheduling). The diagnostic uses the term column{sched}. Please tell us what this date is."),
+ "term_due_why_most": ("对不上的占多数", "most loans disagree"),
+ "term_due_why_month": ("对不上的日期集中在 {mon}", "the dates that disagree are bunched in {mon}"),
  "ledger_how_total": ("每期应还额 = 贷款清单的「{col}」（全部应还总额）÷ 期数，超出本金的部分算利息", "the installment is '{col}' (the total to repay) from your loan list divided by the number of installments; what exceeds principal counts as interest"),
  "ledger_noterm": ("有 {n} 笔贷款没有期限，按 1 个月一次还清反推。", "{n} loans have no term; treated as a one-month bullet."),
  "path_status": ("数据路径：只有贷款当前状态（截至 {d}）。能出各批次当前的逾期比例和当前逾期档位分布；批次曲线、首期逾期和迁徙率需要历史数据，现在算不了。补上还款明细或每月状态表就能出完整结果。",
@@ -390,6 +402,16 @@ M_ID = {
  "term_due_first": "'{col}' tampaknya tanggal jatuh tempo cicilan pertama, jadi tidak bisa dipakai untuk menghitung tenor.",
  "term_due_bad": "'{col}' sebagian besar kosong atau tidak setelah tanggal pencairan, jadi tidak bisa dipakai untuk menghitung tenor.",
  "term_due_short": "'{col}' sebagian besar sekitar satu bulan setelah pencairan, bisa berarti jatuh tempo cicilan pertama atau pinjaman satu bulan, jadi tidak dipakai untuk menghitung tenor; mohon kirim kolom tenor jika ada.",
+ "term_due_mismatch": "Di daftar pinjaman, tenor ('{tcol}') dan tanggal jatuh tempo ('{dcol}') tidak cocok untuk {n} pinjaman ({pct} dari {m} pinjaman yang bisa dicek; jumlah bulan dari pencairan sampai jatuh tempo berbeda lebih dari satu setengah bulan dari tenornya): {split}. Contohnya: {ex}. Penyebab yang umum adalah perpanjangan, penjadwalan ulang, atau salah input. Diagnostik memakai kolom tenor di semua perhitungan (kelompok tenor{sched}) dan pinjaman ini tidak diubah. Mohon beri tahu kami apakah pinjaman ini diperpanjang, dijadwalkan ulang, atau salah input; jika ada kolom yang menandai perpanjangan atau restrukturisasi, pinjaman ini bisa kami lihat terpisah.",
+ "term_due_split": "{nl} jatuh temponya lebih lambat dari tenornya, {ns} lebih cepat",
+ "term_due_split_late": "semuanya jatuh tempo lebih lambat dari tenornya",
+ "term_due_split_early": "semuanya jatuh tempo lebih cepat dari tenornya",
+ "term_due_ex": "'{id}' bertenor {t} tetapi jatuh tempo {m} bulan setelah pencairan",
+ "term_due_sched_ledger": " dan jumlah cicilan; jadwal pinjaman ini tidak diselaraskan dengan tanggal jatuh tempo",
+ "term_due_notmat_ledger": ", dan jadwal pinjaman yang tidak cocok tidak diselaraskan dengan tanggal ini",
+ "term_due_notmat": "Di daftar pinjaman, '{dcol}' tidak cocok dengan tenor ('{tcol}') untuk {n} pinjaman ({pct} dari {m} pinjaman yang bisa dicek), dan {why}, jadi kolom ini kemungkinan bukan tanggal jatuh tempo cicilan terakhir (bisa jadi tanggal jatuh tempo berikutnya, tanggal status, atau tanggal setelah penjadwalan ulang terakhir). Diagnostik memakai kolom tenor{sched}. Mohon beri tahu kami tanggal apa ini.",
+ "term_due_why_most": "sebagian besar pinjaman tidak cocok",
+ "term_due_why_month": "tanggal-tanggal yang tidak cocok itu menumpuk di {mon}",
  "ledger_how_total": "nominal cicilan = kolom '{col}' (total yang harus dibayar) di daftar pinjaman dibagi jumlah cicilan; kelebihan di atas pokok dihitung sebagai bunga",
  "ledger_noterm": "{n} pinjaman tidak punya tenor; dianggap dibayar sekaligus dalam satu bulan.",
  "path_status": "Jalur data: hanya status pinjaman terkini (per {d}). Kami bisa menunjukkan keterlambatan terkini tiap vintage dan kelompok DPD hari ini; kurva vintage, FPD, dan roll rate memerlukan riwayat. Kirim rincian angsuran atau tabel status bulanan untuk gambaran lengkap.",
@@ -1716,6 +1738,34 @@ def term_from_maturity(orig, due, header):
         term, unit = mon.round(0).clip(lower=1).where(ok), "months"
     return pd.DataFrame({"term": term.values, "unit": unit}), None
 
+def term_maturity_check(orig, due, term_m, header):
+    """Loan list with both a term and a maturity date: which loans disagree. Returns None (nothing to check: the header names
+    the first installment, the dates look like first due dates, or too few loans have both), or dict(m=loans checked,
+    off=bool Series, gap=months maturity minus term, notmat=True when most loans disagree, so the column is probably not the
+    maturity). A loan disagrees when the months from disbursement to maturity differ from its term by more than 1.5 months
+    (a last installment a few days or one month after the term's end is normal: month ends, grace month)."""
+    anchor = ll_anchor_of(header)
+    if anchor == "first":
+        return None
+    d = (due - orig).dt.days
+    ok = d.notna() & (d > 0) & (d <= 365 * 40) & term_m.notna() & (term_m > 0)
+    if ok.sum() < 10 or ok.mean() < 0.5:
+        return None
+    if anchor is None and (d[ok] <= 45).mean() > 0.8 and term_m[ok].median() > 1.5:
+        return None       # about a month after disbursement on multi-month loans: a first due date
+    mon = ((due.dt.year - orig.dt.year) * 12 + (due.dt.month - orig.dt.month) + (due.dt.day - orig.dt.day) / 30.4375)
+    gap = (mon - term_m).where(ok)
+    off = ok & (gap.abs() > 1.5)
+    # most loans off, or the off ones' dates bunched in one or two calendar months (a next due date or a status date,
+    # which equals the maturity only on closed loans): the column is probably not the maturity
+    pm = due[off].dt.to_period("M").value_counts()
+    two = max((pm.get(p_, 0) + pm.get(p_ + 1, 0) for p_ in pm.index), default=0)
+    most = bool(off.sum() > 0.5 * ok.sum())
+    p0 = max(pm.index, key=lambda p_: (pm.get(p_, 0) + pm.get(p_ + 1, 0), -p_.ordinal)) if len(pm) else None
+    bunch = bool(off.sum() >= 20 and two >= 0.8 * off.sum())
+    mons = None if not bunch else [p0] + ([p0 + 1] if pm.get(p0 + 1, 0) else [])
+    return dict(m=int(ok.sum()), off=off, gap=gap, notmat=most or bunch, why="most" if most else "month" if bunch else None, mons=mons)
+
 def default_dues(r):
     """The usual implied schedule for one loan: (n, dues, step) with step = ('months', 1) or ('days', d)."""
     orig = r.origination_date
@@ -1796,7 +1846,9 @@ def reconstruct_schedule(lo, led, mode="auto", tol=0.01, rtol=0.01, ll_head=None
     for r, n, dues, step in plan:
         amt, orig, term = float(r.origination_amount), r.origination_date, r.loan_term
         ld = getattr(r, "ll_due", pd.NaT)
-        if anchor and pd.notna(ld):
+        if anchor == "last" and getattr(r, "ll_due_off", False):
+            pass      # maturity disagrees with the term (section 2 lists these): keep the term's schedule as it is
+        elif anchor and pd.notna(ld):
             span = max((dues[-1] - orig).days, 1)
             first_gap = max((dues[0] - orig).days, 1)
             ok_ = (0 < (ld - orig).days <= max(2 * first_gap, first_gap + 31)) if anchor == "first" else \
@@ -2821,6 +2873,45 @@ def main(argv=None):
             nbad = int((~ok_).sum())
             if nbad:
                 add("fyi", "term_due_partial", col=dcol, n=f"{nbad:,}", pct=pct(nbad, len(lo)))
+
+    lo["ll_due_off"] = False
+    if not term_from_due and has("loans", "ll_due_date") and lo["ll_due"].notna().any() and lo["loan_term"].notna().any():
+        # term and maturity date both on the loan list: cross-check them (extensions, rescheduling, entry errors)
+        dcol, tcol = origcol.get("ll_due_date", "ll_due_date"), origcol.get("loan_term", "loan_term")
+        tm = term_maturity_check(lo["origination_date"], lo["ll_due"], lo["loan_term"], dcol)
+        if tm is not None and tm["off"].any():
+            n_off, m_ = int(tm["off"].sum()), tm["m"]
+            lo["ll_due_off"] = tm["off"].values
+            if tm["notmat"]:
+                mon_ = jn([p_.strftime("%Y-%m") for p_ in tm["mons"]]) if tm["mons"] else ""
+                add("confirm", "term_due_notmat", dcol=dcol, tcol=tcol, n=f"{n_off:,}", m=f"{m_:,}", pct=pct(n_off, m_),
+                    why=T("term_due_why_" + tm["why"], L, mon=mon_),
+                    sched=T("term_due_notmat_ledger", L) if level == "ledger" else "")
+            else:
+                g = tm["gap"][tm["off"]]
+                lab = {"months": ("个月", "months", "bulan"), "days": ("天", "days", "hari"), "weeks": ("周", "weeks", "minggu")}
+                li = ("zh", "en", "id").index(L)
+                # examples: the most common later gap, the largest later gap, the largest earlier gap (then the largest others)
+                gr = g.round(0)
+                ex_idx = []
+                if (gr > 0).any():
+                    ex_idx.append(gr[gr > 0].index[gr[gr > 0].eq(gr[gr > 0].mode().iloc[0])][0])
+                    big = g[(g > 0) & (gr != gr[ex_idx[0]])]
+                    if len(big):
+                        ex_idx.append(big.idxmax())
+                if (g < 0).any():
+                    ex_idx.append(g.idxmin())
+                ex_idx += [i for i in g.abs().sort_values(ascending=False).index if i not in ex_idx][:max(0, 3 - len(ex_idx))]
+                exs = []
+                for i in ex_idx:
+                    r = lo.loc[i]
+                    u = lab.get(str(r["loan_term_unit"]), lab["months"])[li]
+                    t = f"{r['loan_term_original']:g}{u}" if L == "zh" else f"{r['loan_term_original']:g} {u}"
+                    exs.append(T("term_due_ex", L, id=r["loan_id"], t=t, m=f"{r['loan_term'] + tm['gap'][i]:.0f}"))
+                add("fyi" if n_off < 0.05 * m_ else "confirm", "term_due_mismatch", tcol=tcol, dcol=dcol, n=f"{n_off:,}", m=f"{m_:,}",
+                    pct=pct(n_off, m_), split=T("term_due_split" + ("" if (g > 0).any() and (g < 0).any() else "_late" if (g > 0).any() else "_early"),
+                                                L, nl=f"{int((g > 0).sum()):,}", ns=f"{int((g < 0).sum()):,}"),
+                    ex=("；" if L == "zh" else "; ").join(exs), sched=T("term_due_sched_ledger", L) if level == "ledger" else "")
 
     rinfo = unit_info.get(("loans", "interest_rate"), {}).get("units", {})
     rvals = lo["rate_raw"].dropna()
