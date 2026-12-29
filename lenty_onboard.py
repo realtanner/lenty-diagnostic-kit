@@ -3009,7 +3009,7 @@ def main(argv=None):
         lst_tot = lst["how"] == "total"
         lst_list = lst["how"] == "list" or lst_tot
         dec_ = bool(lst.get("declining") and int_method_col) and not lst_list
-        how_ = T("ledger_how_total", L, col=ll_tot_col) if lst_tot else T("ledger_how_list", L, col=ll_inst_col) if lst_list else \
+        how_ = T("ledger_how_total", L, col=ll_tot_col or ll_inst_col) if lst_tot else T("ledger_how_list", L, col=ll_inst_col) if lst_list else \
             T("ledger_how_declining", L, col=int_method_col) if dec_ else T("ledger_how_" + lst["how"], L)
         kind_ = {"zh": ("等额本金、利息按剩余本金递减", "等额（flat）分期", "贷款清单写明的每期应还额（每期本金相同）",
                         "贷款清单的全部应还总额平均分到各期（每期本金相同）"),
