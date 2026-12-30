@@ -58,6 +58,14 @@ S = {
   # exec
   "exec_findings": "Key findings",
   "exec_actions": "Recommended actions (details in section 7)",
+ "gl_head": "Words used on this page",
+  "gl_r90": "90+ ratio: the balance more than 90 days late as a share of everything still owed today (written-off loans left out{twp})",
+  "gl_twp": "; the same basis as OJK's TWP90",
+  "gl_vin": "vintage: the loans disbursed in one month, followed together",
+  "gl_mob": "MOB{m}: month {m} after disbursement (MOB = month on book)",
+  "gl_dpd": "DPD90+ / DPD30+: the balance more than 90 / 30 days late, as a share of what that vintage originally lent",
+  "gl_fpd": "FPD{k}+: loans whose first installment is still not fully paid {k} days after it fell due",
+  "gl_roll": "roll rate: the share of a month's balance that slips one step further behind by the next month (for example from current to 1–30 days late)",
   "hl_bm_above": "Your 90+ ratio is {own} against {bm} for {bmlabel}, so your ratio is higher (worse) than the industry figure.",
   "hl_bm_below": "Your 90+ ratio is {own} against {bm} for {bmlabel}, so your ratio is lower (better) than the industry figure.",
   "hl_bm_near": "Your 90+ ratio is {own}, close to the {bm} for {bmlabel}.",
@@ -228,6 +236,14 @@ S = {
   "h_app": "附录 A：口径和方法",
   "exec_findings": "主要发现",
   "exec_actions": "建议（详见第 7 节）",
+ "gl_head": "这一页用到的词",
+  "gl_r90": "90+ 比例：逾期超过 90 天的余额占现在所有在贷余额的比例（不含已核销{twp}）",
+  "gl_twp": "，和 OJK 的 TWP90 同口径",
+  "gl_vin": "批次：同一个月放出去的贷款，放在一起跟踪",
+  "gl_mob": "MOB{m}：放款后第 {m} 个月（MOB 即账龄，放款后第几个月）",
+  "gl_dpd": "DPD90+ / DPD30+：逾期超过 90 / 30 天的余额，占这一批当初放款额的比例",
+  "gl_fpd": "FPD{k}+：第一期到期 {k} 天后还没还清的贷款占比",
+  "gl_roll": "迁徙率：每月有多少余额到下个月又往后滚了一档（比如从正常滚到逾期 1–30 天）",
   "hl_bm_above": "你方 90+ 比例 {own}，行业参照（{bmlabel}）是 {bm}，你方比例高于行业（更差）。",
   "hl_bm_below": "你方 90+ 比例 {own}，行业参照（{bmlabel}）是 {bm}，你方比例低于行业（更好）。",
   "hl_bm_near": "你方 90+ 比例 {own}，和行业参照（{bmlabel}）的 {bm} 接近。",
@@ -390,6 +406,14 @@ S = {
   "h_app": "Lampiran A: definisi dan metode",
   "exec_findings": "Temuan utama",
   "exec_actions": "Langkah yang disarankan (rincian di bagian 7)",
+ "gl_head": "Istilah di halaman ini",
+  "gl_r90": "rasio 90+: saldo yang terlambat lebih dari 90 hari dibagi seluruh saldo yang masih berjalan hari ini (tanpa pinjaman yang dihapus buku{twp})",
+  "gl_twp": "; dasar yang sama dengan TWP90 OJK",
+  "gl_vin": "vintage: pinjaman yang dicairkan pada bulan yang sama, dipantau bersama",
+  "gl_mob": "MOB{m}: bulan ke-{m} setelah pencairan (MOB = bulan sejak pencairan)",
+  "gl_dpd": "DPD90+ / DPD30+: saldo yang terlambat lebih dari 90 / 30 hari, dibagi nominal yang dicairkan vintage itu",
+  "gl_fpd": "FPD{k}+: pinjaman yang cicilan pertamanya belum lunas {k} hari setelah jatuh tempo",
+  "gl_roll": "roll rate: bagian saldo suatu bulan yang bergeser satu kelompok lebih terlambat pada bulan berikutnya (misalnya dari lancar ke terlambat 1–30 hari)",
   "hl_bm_above": "Rasio 90+ Anda {own}, dibandingkan {bm} untuk {bmlabel}, jadi rasio Anda lebih tinggi (lebih buruk) dari angka industri.",
   "hl_bm_below": "Rasio 90+ Anda {own}, dibandingkan {bm} untuk {bmlabel}, jadi rasio Anda lebih rendah (lebih baik) dari angka industri.",
   "hl_bm_near": "Rasio 90+ Anda {own}, mendekati {bm} untuk {bmlabel}.",
@@ -1205,6 +1229,18 @@ def build(args):
     for i, (_, t, _, _) in enumerate(recs, 1):
         w(f"{i}. {t}")
     w("")
+    # plain words for the terms this page uses, for an owner with no risk team (definitions as in appendix A)
+    page1 = "\n".join(headline + finds + [t for _, t, _, _ in recs])
+    gl = [k for k, pat in (("gl_r90", r"90\+ ratio|90\+ 比例|[Rr]asio 90\+|TWP90"), ("gl_vin", r"[Vv]intage|批次"), ("gl_mob", r"MOB"),
+                           ("gl_dpd", r"DPD\d+\+"), ("gl_fpd", r"FPD\d+\+"), ("gl_roll", r"roll rate|迁徙率|Roll rate|C-M1"))
+          if re.search(pat, page1)]
+    if gl:
+        sep = "；" if lang == "zh" else "; "
+        m_ = re.search(r"MOB(\d+)", page1); f_ = re.search(r"FPD(\d+)\+", page1)
+        kw_ = {"gl_mob": dict(m=m_.group(1) if m_ else 6), "gl_fpd": dict(k=f_.group(1) if f_ else 30),
+               "gl_r90": dict(twp=tr(lang, "gl_twp") if "TWP90" in page1 else "")}
+        w(f"*{tr(lang, 'gl_head')}{'：' if lang == 'zh' else ': '}" + sep.join(tr(lang, g_, **kw_.get(g_, {})) for g_ in gl) + ("。" if lang == "zh" else ".") + "*")
+        w("")
     w("<!-- pagebreak -->")
     # data quality
     w(f"## {tr(lang, 'h_dq')}")

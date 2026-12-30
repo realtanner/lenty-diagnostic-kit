@@ -14,6 +14,7 @@ What changed in each version of the Lenty self-serve diagnostic kit. Each versio
 - Chinese column headers (exports of Chinese-run lenders' systems): 借据号, 放款日期, 放款金额（元）, 期数 / 借款期限（天）, 日利率 / 月利率, 应还日期, 应还本金, 实还金额, 实还日期, 逾期天数, 剩余本金 and others are read like their English names, and 姓名 / 手机号 / 身份证号 are dropped as personal data. Chinese status words (正常, 逾期, 已结清, 核销, 关注 / 次级 / 可疑 / 损失), 是 / 否 in a repeat-customer column, and dates written 2026年1月14日 are read. English and Indonesian PDF reports now show a lender's Chinese column names instead of blanks.
 - A column headed like a term ("期数", "No. of repayments") on installment rows (a due date, no disbursement date) whose values count 1, 2, 3 ... within each loan is read as the installment number; the column mapping no longer calls it the loan term.
 - First run: missing packages are installed quietly (no pip notices, no font warnings in the output). If they can't be installed (no pip, a system-managed Python, no internet), the kit says why and prints the three commands to set up a separate Python environment, with your own file names filled in. Python older than 3.10 gets a plain message. README: Windows commands and checksum check.
+- Report page 1 ends with the words it uses, in plain language (90+ ratio, vintage, MOB, DPD, FPD, roll rate; only those on the page, as defined in appendix A), for owners with no risk team.
 
 ## v0.1.5 (2026-12-29)
 
