@@ -14,7 +14,7 @@ Add the free Lenty connector to Claude and ask it to "use Lenty's self-serve dia
 
 - See what the report looks like first: [interactive sample report](https://lentyai.com/sample-report?utm_source=github-kit), built from public sample data.
 - Check how your column headers will be read, in the browser with nothing uploaded: [header check](https://open.lentyai.com/docs/header-check?utm_source=github-kit).
-- Column headers can be in English, Indonesian, Malay or Tagalog. For headers in another language (Chinese, for example), translate only the header row into English column names first and leave the data as it is.
+- Column headers can be in English, Indonesian, Malay, Tagalog or Chinese (from v0.1.6). For headers in another language, translate only the header row into English column names first and leave the data as it is.
 - Section 8 of the report offers a free review of the results with a Lenty analyst.
 
 ## Version and checksums

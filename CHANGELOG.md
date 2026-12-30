@@ -2,7 +2,7 @@
 
 What changed in each version of the Lenty self-serve diagnostic kit. Each version is a git tag and a GitHub release with the same notes. To check that your copy matches a version, see "Version and checksums" in the README.
 
-## v0.1.6 (unreleased)
+## v0.1.6 (2026-12-30)
 
 - Loan term and maturity date both in the loan list: the kit now checks them against each other. Section 2 lists the loans where the maturity is more than 1.5 months off the term (count, later or earlier, three example loan numbers), which usually means an extension, rescheduling or an entry error; the term column is used. If most dates are off, or the off ones all fall in one or two months, section 2 says the column is probably not the maturity date (for example a next due date).
 - Loan status words from common loan software: "Defaulted", "In default", "Missed repayment", "Past maturity" and "Gagal bayar" are read as overdue (days unknown); "Not defaulted" as current. Rates written with a capitalised unit ("5% / Month", "36% P.A.") are read.
