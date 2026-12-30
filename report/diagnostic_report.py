@@ -1037,6 +1037,7 @@ S["en"].update({
  "ag_rec_watch_b0": "Keep the same table each month and look into any vintage whose DPD30+ at MOB3 passes 1.25 times the average of the six before it.",
  "ag_rec_stock_t": "Add month-end balances by days-late band",
  "ag_rec_stock_b": "A month-end table of the open balance split by days late (current, 1-30, 31-60, 61-90, 91-180, over 180) gives the whole book's 30+ and 90+ ratios, the industry comparison and an approximate C-M1. Most loan software can export it as an aging report.",
+ "ag_rec_flag_b": "Your 90+ ratio is {own}, already {gap} points above the line. Move collections earlier on the balances 1-30 and 31-60 days late, see which disbursement months carry most of the late balance (section 3), and track the ratio monthly until it is back under the line. Loan-level data would show which customer groups to slow.",
  "ag_app": "Summary tables: vintage rates are the late balance (or the rate in your table) at each month on book divided by the amount disbursed in that month; the book's 30+ and 90+ ratios are the late balance at month end divided by the open balance; C-M1 is approximated from month-end totals as described in section 4.",
 })
 S["zh"].update({
@@ -1065,6 +1066,7 @@ S["zh"].update({
  "ag_rec_watch_b0": "每月照同一张表更新，某个批次 MOB3 的 DPD30+ 超过前 6 个批次平均的 1.25 倍就查原因。",
  "ag_rec_stock_t": "补一张月末分档余额表",
  "ag_rec_stock_b": "按月末把在贷余额按逾期天数分档（正常、1–30、31–60、61–90、91–180、180 天以上），就能算全盘 30+ 和 90+ 比例、和行业比，还能粗算 C-M1。多数放贷软件能导出账龄报表。",
+ "ag_rec_flag_b": "你方 90+ 比例 {own}，已经高出这条线 {gap} 个点。建议催收前移到逾期 1–30 天和 31–60 天的余额，看哪些放款月占了大部分逾期余额（第 3 节），每月盯这个比例直到回到线下。有逐笔数据就能看出该收紧哪些客群。",
  "ag_app": "汇总表：批次比例 = 每个账龄的逾期余额（或表里给的比例）÷ 该月放款金额；全盘 30+、90+ 比例 = 月末逾期余额 ÷ 在贷余额；C-M1 按第 4 节写的办法用月末合计粗算。",
 })
 S["id"].update({
@@ -1094,6 +1096,7 @@ S["id"].update({
  "ag_rec_watch_b0": "Perbarui tabel yang sama setiap bulan dan periksa angkatan yang DPD30+ pada MOB3-nya melewati 1,25 kali rata-rata enam angkatan sebelumnya.",
  "ag_rec_stock_t": "Tambahkan saldo akhir bulan per rentang hari keterlambatan",
  "ag_rec_stock_b": "Tabel akhir bulan yang membagi saldo terbuka menurut hari keterlambatan (lancar, 1-30, 31-60, 61-90, 91-180, lebih dari 180) memberi rasio 30+ dan 90+ seluruh portofolio, perbandingan industri dan perkiraan C-M1. Sebagian besar perangkat lunak pinjaman dapat mengekspornya sebagai laporan umur piutang (aging).",
+ "ag_rec_flag_b": "Rasio 90+ Anda {own}, sudah {gap} poin di atas batas itu. Majukan penagihan pada saldo yang terlambat 1-30 dan 31-60 hari, lihat bulan pencairan mana yang menyumbang sebagian besar saldo terlambat (bagian 3), dan pantau rasionya setiap bulan sampai kembali di bawah batas. Data per pinjaman akan menunjukkan kelompok nasabah mana yang perlu diperketat.",
  "ag_app": "Tabel ringkasan: rasio angkatan = saldo terlambat (atau rasio di tabel Anda) pada tiap bulan sejak pencairan dibagi nominal yang dicairkan pada bulan itu; rasio 30+ dan 90+ portofolio = saldo terlambat akhir bulan dibagi saldo terbuka; C-M1 diperkirakan dari total akhir bulan seperti dijelaskan di bagian 4.",
 })
 
@@ -1146,6 +1149,13 @@ def build_aggregate(args, d, checks):
     kinds = ("；" if lang == "zh" else "; ").join(tr(lang, "ag_k_" + x) for x in H.get("agg_kinds", []))
 
     recs = []
+    if bm and last is not None and bm.get("flag_line") and lt in ("p2p", "unknown"):
+        gap_ = last["r90"] - bm["flag_line"]["value"]
+        line_ = bl(bm["flag_line"]["label"], lang)
+        if gap_ > 0:
+            recs.append((tr(lang, "rec_flag_above_t", line=line_), tr(lang, "ag_rec_flag_b", own=P(last["r90"]), gap=LOC(f"{gap_:.2f}"))))
+        elif gap_ > -1:
+            recs.append((tr(lang, "rec_flag_t", line=line_), tr(lang, "rec_flag_b", own=P(last["r90"]), gap=LOC(f"{-gap_:.2f}"))))
     if not len(vin):
         recs.append((tr(lang, "ag_rec_export_t"), tr(lang, "ag_rec_export_b")))
     if len(vin):
