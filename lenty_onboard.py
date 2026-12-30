@@ -69,7 +69,7 @@ M = {
                  "Columns '{cols}' in {file} look like personal data and were dropped from every output. Tell us if that is wrong."),
  "unmapped": ("{file} 里这些列没有用上：{cols}。如果其中有我们需要的字段，请告诉我们对应关系。",
               "These columns in {file} were not used: {cols}. If one of them is a field we need, tell us which."),
- "dup_key": ("{file} 有 {n} 个重复的{key}。每个{key}只能出现一次。", "{file} has {n} duplicated {key} values; each must appear once."),
+ "dup_key": ("{file} 有 {n} 个重复的{what}。每个{what}只能出现一次。", "{file} has {n} duplicated {what} values; each must appear once."),
  "bad_dates": ("{file} 的「{field}」有 {n} 个值不是日期（例如格式不一），占 {pct}。", "{n} values ({pct}) in {file}.{field} are not dates."),
  "bad_nums": ("{file} 的「{field}」有 {n} 个值不是数字，占 {pct}。", "{n} values ({pct}) in {file}.{field} are not numbers."),
  "date_fmt": ("{file} 的「{field}」按 {fmt} 读取。", "{file}.{field} read as {fmt}."),
@@ -91,6 +91,9 @@ M = {
  "asof": ("数据截止日按 {d} 处理（{how}）。月末表现表算到 {e}。", "Data date taken as {d} ({how}). Monthly table runs to {e}."),
  "asof_guess": ("数据截止日是从最大还款日期推的，请告诉我们确切的数据截止日。", "The data date was guessed from the latest payment date; please give the exact extract date."),
  "orphan_rep": ("还款表有 {n} 笔贷款在放款表里找不到，已忽略。", "{n} loans in the repayment file are not in the loans file; ignored."),
+ "no_orig_date": ("贷款清单有 {n} 笔没有放款日期（「{col}」为空）{vals}，看起来是没有放款的申请（待审批、被拒、撤回），已排除。如果它们其实放了款，请补上放款日期。",
+                  "{n} rows in the loan list have no disbursement date ('{col}' is blank){vals}; they look like applications that were never disbursed (pending, rejected or withdrawn) and were left out. If they were disbursed, please add the date."),
+ "no_orig_vals": ("，状态多为{vals}", ", mostly with status {vals}"),
  "no_rep": ("放款表有 {n} 笔贷款（{pct}）在还款表里没有任何记录，这些贷款没法算逾期，已排除。请补还款计划。",
             "{n} loans ({pct}) have no repayment rows and were excluded; please add their schedules."),
  "no_first": ("有 {n} 笔贷款没有第 1 期，首期逾期（FPD）算不了这些贷款。", "{n} loans have no installment 1; FPD excludes them."),
@@ -175,6 +178,10 @@ M.update({
  "total_rows": ("跳过了 {n} 行合计/小计行和没有贷款编号的空行。", "Skipped {n} total/subtotal rows and rows without a loan ID."),
  "id_by_values": ("{file} 没有明显的贷款编号列，按取值判断「{col}」是贷款编号（{pct} 的值能在放款表里找到）。",
                   "{file} has no obvious loan ID column; '{col}' was taken as the loan ID because {pct} of its values match the loans file."),
+ "id_by_key": ("{file} 的「{col}」不是贷款编号，而是放款表「{kcol}」列里的内部编码（{pct} 能对上），已按它对应到贷款编号「{lid}」。请确认。",
+               "'{col}' in {file} is not the loan number but the internal key in the loans file's '{kcol}' column ({pct} match); rows were linked to the loan number '{lid}' through it. Please confirm."),
+ "tx_types": ("{file} 里是全部交易（「{col}」列：{types}）。只把收款算作还款（{kept}）；其余 {n} 行（放款、计息、费用等）没有算进去，{m} 行冲正/调整按负数和当天的收款相抵。请确认这些类型的含义。",
+              "{file} holds every kind of transaction (column '{col}': {types}). Only repayments were counted ({kept}); the other {n} rows (disbursements, interest or fee postings and the like) were left out, and {m} adjustments or reversals were netted against that day's repayments. Please confirm what these types mean."),
  "rekening_id": ("{file} 里的「{col}」按贷款账号（koperasi 常见叫法）读成贷款编号，没有当成个人信息丢弃。如果它其实是借款人的银行账号，请告诉我们。",
                  "In {file}, '{col}' was read as the loan account number (the usual koperasi name) and used as the loan ID, not dropped as personal data. If it is the borrower's bank account instead, tell us."),
  "context_map": ("{file} 是收款记录（有付款日期、没有应还日期），所以这些列按「实收」读：{pairs}。", "{file} is a payment record (payment dates, no due dates), so these columns were read as amounts paid: {pairs}."),
@@ -310,7 +317,7 @@ M_ID = {
  "missing_req": "{file} tidak memiliki kolom wajib '{field}' ({en}). {near}Tambahkan kolom ini, atau beri tahu kami kolom mana yang dimaksud.",
  "pii_dropped": "Kolom '{cols}' di {file} tampak berisi data pribadi dan dibuang dari semua output. Beri tahu kami jika ini keliru.",
  "unmapped": "Kolom berikut di {file} tidak dipakai: {cols}. Jika salah satunya adalah kolom yang kami perlukan, beri tahu kami.",
- "dup_key": "{file} memiliki {n} nilai {key} ganda; setiap nilai hanya boleh muncul sekali.",
+ "dup_key": "{file} memiliki {n} nilai {what} ganda; setiap nilai hanya boleh muncul sekali.",
  "bad_dates": "{n} nilai ({pct}) di {file}.{field} bukan tanggal.",
  "bad_nums": "{n} nilai ({pct}) di {file}.{field} bukan angka.",
  "date_fmt": "{file}.{field} dibaca sebagai {fmt}.",
@@ -327,6 +334,8 @@ M_ID = {
  "asof": "Tanggal data dianggap {d} ({how}). Tabel bulanan dihitung sampai {e}.",
  "asof_guess": "Tanggal data ditebak dari tanggal bayar terakhir; mohon beri tahu tanggal penarikan data yang tepat.",
  "orphan_rep": "{n} pinjaman di file angsuran tidak ada di file pinjaman; diabaikan.",
+ "no_orig_date": "{n} baris di daftar pinjaman tidak punya tanggal pencairan ('{col}' kosong){vals}; tampaknya ini pengajuan yang tidak pernah dicairkan (menunggu persetujuan, ditolak atau dibatalkan) dan tidak dihitung. Jika sebenarnya sudah dicairkan, mohon lengkapi tanggalnya.",
+ "no_orig_vals": ", sebagian besar berstatus {vals}",
  "no_rep": "{n} pinjaman ({pct}) tidak punya baris angsuran dan dikeluarkan; mohon tambahkan jadwal angsurannya.",
  "no_first": "{n} pinjaman tidak punya cicilan ke-1; FPD tidak menghitung pinjaman ini.",
  "gaps": "{n} pinjaman memiliki nomor cicilan yang tidak berurutan.",
@@ -384,6 +393,8 @@ M_ID = {
  "encoding": "{file} bukan UTF-8; dibaca sebagai {enc}.",
  "total_rows": "{n} baris total/subtotal dan baris tanpa ID pinjaman dilewati.",
  "id_by_values": "{file} tidak punya kolom ID pinjaman yang jelas; '{col}' diambil sebagai ID pinjaman karena {pct} nilainya cocok dengan file pinjaman.",
+ "id_by_key": "'{col}' di {file} bukan nomor pinjaman, melainkan kode internal di kolom '{kcol}' pada file pinjaman ({pct} cocok); baris-barisnya dihubungkan ke nomor pinjaman '{lid}' melalui kode itu. Mohon konfirmasi.",
+ "tx_types": "{file} berisi semua jenis transaksi (kolom '{col}': {types}). Hanya pembayaran yang dihitung sebagai angsuran ({kept}); {n} baris lainnya (pencairan, pembebanan bunga atau biaya, dan sejenisnya) tidak dihitung, dan {m} penyesuaian atau pembatalan dikurangkan dari pembayaran pada hari yang sama. Mohon konfirmasi arti jenis-jenis ini.",
  "fuzzy_map": "Kolom berikut di {file} dicocokkan berdasarkan nama yang mirip; mohon periksa: {pairs}.",
  "loans_missing": "Tabel pinjaman tidak ditemukan (satu baris per pinjaman: ID pinjaman, tanggal pencairan, nominal). {detail}",
  "no_history": ("Kami punya data pinjaman tetapi tidak ada riwayat angsuran maupun status pinjaman terkini, jadi keterlambatan tidak bisa diukur. Salah satu dari dua ini sudah cukup untuk mulai:\n"
@@ -603,8 +614,9 @@ STATUS_WORDS = [  # (pattern, bucket) checked in order; bucket 99 = paid off, -7
     (r"kurang lancar|substandard", "kol3"),
     (r"diragukan|doubtful", "kol4"),
     (r"macet|\bbad\b", "kol5"),
+    (r"(?<!not )(?<!no )(?<!non )\bin arrears\b|\bactive\W+(late|overdue|past due|delinquent)", -1),   # "Active (in arrears)" before "active"
     (r"lancar|current|performing|normal|aktif|active|on ?-?time|tepat waktu|berjalan|ongoing|semasa|not ?due|"
-     r"belum jatuh tempo|regular|good|maayos|kasalukuyan|not ?default(ed)?|non ?-?default", 0),
+     r"belum jatuh tempo|regular|good|maayos|kasalukuyan|not ?default(ed)?|non ?-?default|not in arrears|no arrears", 0),
     (r"terlambat|telat|menunggak|tertunggak|overdue|past ?due|delinquent|\blate\b|arrears|nunggak|lewat|atrasado|delayed|"
      r"\bdefault(ed)?\b|in ?default|gagal bayar|wanprestasi|missed repayment|past maturity|"
      r"tindakan|undang|mahkamah|legal|litigation|court|saman|demand letter|\blod\b|kasong|collection agency", -1),
@@ -727,7 +739,11 @@ CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
 
 def norm(s):
-    s = unicodedata.normalize("NFKD", str(s).strip().lower())
+    s = str(s).strip()
+    if re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)+", s):      # an API field path: "disbursementDetails.disbursementDate"
+        s = s.rsplit(".", 1)[1]                                   # is read by its last part
+    s = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", s)                    # camelCase API names: loanAmount -> loan_amount
+    s = unicodedata.normalize("NFKD", s.lower())
     if CJK_RE.search(s):
         s = ZH_RE.sub(lambda m: " " + ZH_MAP[m.group(0)] + " ", s)
     s = "".join(c for c in s if c.isascii() or "\u4e00" <= c <= "\u9fff")   # accents dropped (NFKD); other Chinese words kept
@@ -865,7 +881,7 @@ def is_placeholder(s):
 
 def _date_parts(v):
     """('ymd', y, m, d) | ('amb', a, b, y) | ('xl', serial) | None for one cleaned lower-case value."""
-    v = re.sub(r"[t ]+\d{1,2}[:.]\d{2}([:.]\d{2})?(\.\d+)?\s*(am|pm)?\s*$", "", v.strip())
+    v = re.sub(r"[t ]+\d{1,2}[:.]\d{2}([:.]\d{2})?(\.\d+)?\s*(am|pm)?\s*(z|[+-]\d{2}:?\d{2})?\s*$", "", v.strip())   # ISO time, "Z" / "+08:00"
     v = re.sub(r"(\d)(st|nd|rd|th)\b", r"\1", v).replace(",", " ").replace("'", " ")
     if re.fullmatch(r"\d{5}(\.\d+)?", v) and 20000 <= float(v) <= 60000:
         return ("xl", float(v))
@@ -1139,7 +1155,7 @@ def parse_status(series, kol_scheme="bank", kol_numbers=False):
     raw = series.fillna("").astype(str).str.strip()
     res = {}
     for u in raw.unique():
-        v = u.lower().strip()
+        v = re.sub(r"[_]+", " ", u.lower()).strip()     # "ACTIVE_IN_ARREARS", "CLOSED_WRITTEN_OFF" (API codes)
         b, wo, unk = np.nan, False, False
         if not v:
             res[u] = (b, wo, unk); continue
@@ -1239,6 +1255,8 @@ def type_ok(series, fld):
         return True
     if fld["field"] == "currency":
         return v.astype(str).str.strip().str.fullmatch(r"(?i)[a-z]{3}|rp|rm|₱|\$|php|idr|myr").mean() >= 0.8
+    if fld["field"] == "transaction_type":   # words like REPAYMENT / Disbursement, not a transaction number
+        return v.astype(str).str.strip().str.fullmatch(r"[^\W\d]+([ _\-/.()&]+[^\W\d]+)*[ .()]*").mean() >= 0.8
     if fld["field"] in ("customer_id", "loan_id"):
         return not looks_names(v)
     if fld["field"] == "payment_frequency":
@@ -1505,6 +1523,15 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
         if len(rek) == 1:
             mapping["loan_id"], how["loan_id"], score["loan_id"] = rek[0], "rekening", 0.9
             used.add(rek[0]); pii_cols.discard(rek[0])
+    # a transactions export (a type column and a value date, e.g. a core-banking API dump): the "booking date" and
+    # "amount" there are the transaction's, not a disbursement's
+    if {"transaction_type", "payment_date"} <= set(mapping):
+        for f in ("origination_date", "application_date"):
+            if f in mapping:
+                used.discard(mapping.pop(f)); how.pop(f, None); score.pop(f, None)
+        if "origination_amount" in mapping and "paid_amount" not in mapping:
+            mapping["paid_amount"], how["paid_amount"], score["paid_amount"] = mapping.pop("origination_amount"), "context", 0.85
+            how.pop("origination_amount", None); score.pop("origination_amount", None)
     # a payment record (payment date, no due date or disbursement date): bare "Pokok", "Jasa/Bunga", "Jumlah", "Denda",
     # also "Angsuran Pokok" / "Angsuran Bunga", are what was paid, not the loan's principal, rate or amount
     if "payment_date" in mapping and not ({"due_date", "origination_date"} & set(mapping)):
@@ -2355,6 +2382,30 @@ def main(argv=None):
     for t in tables:
         if "loan_id" in t["map"] and {"origination_date", "origination_amount"} <= set(t["map"]):
             known |= set(t["df"][t["map"]["loan_id"]].str.strip())
+    # an internal key instead of the loan number ("parentAccountKey" = the loans file's "encodedKey"): link through it
+    lt_ = next((t for t in tables if "loan_id" in t["map"] and {"origination_date", "origination_amount"} <= set(t["map"])), None)
+    for t in tables:
+        if lt_ is None or t is lt_ or "loan_id" not in t["map"] or not known:
+            continue
+        c_ = t["map"]["loan_id"]
+        v_ = nonblank(t["df"][c_]).astype(str).str.strip()
+        if not len(v_) or v_.isin(known).mean() >= 0.5:
+            continue
+        lid_ = lt_["map"]["loan_id"]
+        for k_ in lt_["df"].columns:
+            if k_ == lid_ or k_ in lt_["pii"]:
+                continue
+            kv = lt_["df"][k_].fillna("").astype(str).str.strip()
+            ok_ = (kv != "") & (kv.str.lower() != "nan")
+            if ok_.sum() == 0 or kv[ok_].duplicated().any():
+                continue
+            hit = v_.isin(set(kv[ok_])).mean()
+            if hit >= 0.9:
+                lut = dict(zip(kv[ok_], lt_["df"].loc[ok_, lid_].fillna("").astype(str).str.strip()))
+                t["df"][c_] = t["df"][c_].fillna("").astype(str).str.strip().map(lambda x: lut.get(x, x))
+                lt_["unused"] = [c for c in lt_.get("unused", []) if c != k_]
+                add("confirm", "id_by_key", file=t["name"], col=c_, kcol=k_, lid=lid_, pct=f"{100 * hit:.0f}%")
+                break
     for t in tables:
         t["groups"] = table_groups(t["map"])
         if "loan_id" in t["map"] or not t["groups"] or not known:
@@ -2476,7 +2527,7 @@ def main(argv=None):
         d["_tbl"] = t["name"]
         d["_sdate"] = t["sdate"]
         return d
-    led_f = ["loan_id", "payment_date", "paid_amount", "paid_principal", "paid_interest", "late_fee_paid", "installment_number"]
+    led_f = ["loan_id", "payment_date", "paid_amount", "paid_principal", "paid_interest", "late_fee_paid", "installment_number", "transaction_type"]
     parts = {"loans": [], "repayments": [], "monthly_snapshot": [], "ledger": []}
     for t in tables:
         if "loan_id" not in t["map"]:
@@ -2697,13 +2748,25 @@ def main(argv=None):
         keyed["origination_amount"] = keyed["origination_amount"].round(0)
         conflict = keyed.drop_duplicates().duplicated("loan_id").sum()
         if conflict:
-            add("must", "dup_key", file="loans", n=f"{conflict:,}", key="loan_id")
+            add("must", "dup_key", file="loans", n=f"{conflict:,}", what="loan_id")
         elif not combined:
             add("fyi", "dup_same", n=f"{int(lo['loan_id'].duplicated().sum()):,}")
     loans_in = int(lo["loan_id"].nunique())
     bad_amt = (lo.drop_duplicates("loan_id")["origination_amount"].fillna(0) <= 0).sum()
     if bad_amt:
         add("confirm", "nonpos_amt", n=f"{bad_amt:,}")
+    nodate_ = lo["origination_date"].isna() & (lo["origination_amount"] > 0)
+    nodate_ids = set(lo.loc[nodate_, "loan_id"]) - set(lo.loc[~nodate_, "loan_id"])
+    if nodate_ids:
+        # applications that were never disbursed (pending, rejected, withdrawn) sit in many loan lists with no disbursement date
+        vals_ = []
+        for fk_ in ("loans", "monthly_snapshot"):
+            if has(fk_, "status") and has(fk_, "loan_id") and not vals_:
+                sv_ = pd.DataFrame({"id": col(fk_, "loan_id").astype(str).str.strip(), "st": col(fk_, "status").fillna("").astype(str).str.strip()})
+                sv_ = sv_[sv_["id"].isin(nodate_ids) & (sv_["st"] != "")]
+                vals_ = sv_["st"].value_counts().head(3).index.tolist()
+        add("fyi", "no_orig_date", n=f"{len(nodate_ids):,}", col=origcol.get("origination_date", "origination_date"),
+            vals=(T("no_orig_vals", L, vals=q(vals_)) if vals_ else ""))
     lo = lo[(lo["origination_amount"] > 0) & lo["origination_date"].notna()].drop_duplicates("loan_id").reset_index(drop=True)
 
     rp = pd.DataFrame(columns=["loan_id", "installment_number", "due_date", "due_principal", "due_interest", "payment_date",
@@ -2736,6 +2799,23 @@ def main(argv=None):
                         add("fyi", "fee_in_amount", col=origcol.get("paid_amount", "paid_amount"),
                             fee=origcol.get("late_fee_paid", "late_fee_paid"), pct=f"{net_hit:.0%}")
         led["amount"] = amt.fillna(pi if not isinstance(pi, int) else 0.0) * a.amount_scale
+        if has(G, "transaction_type"):
+            # a ledger of every transaction (core-banking exports): count repayments, net reversals, drop the rest
+            tt_raw = col(G, "transaction_type").fillna("").astype(str).str.strip()
+            tt = tt_raw.str.lower().str.replace(r"[_\-./]+", " ", regex=True)
+            rev_ = tt.str.contains(r"adjust|revers|refund|cancel|void|batal|koreksi|correction|pembatalan")
+            pay_ = tt.str.contains(r"repay|payment|collect|receipt|pembayaran|bayar|angsuran|setoran|ansuran|bayaran|hulog|bayad|pelunasan") & \
+                ~rev_ & ~tt.str.contains(r"disburs|applied|accru|charge|posting|write ?off|pencairan|cair")
+            other_ = ~pay_ & ~rev_ & (tt != "")
+            if pay_.mean() >= 0.2 and other_.any():
+                for c_ in ("amount", "pp_", "pi_"):
+                    if c_ in led:
+                        led.loc[rev_, c_] = -led.loc[rev_, c_].abs()
+                types_ = ("、" if L == "zh" else ", ").join(f"{k} {v:,}" for k, v in tt_raw[tt_raw != ""].value_counts().head(6).items())
+                add("confirm", "tx_types", file=tables_label(raw[G]["_tbl"], L) if "_tbl" in raw[G].columns else G,
+                    col=origcol.get("transaction_type", "transaction_type"), types=types_, kept=f"{int(pay_.sum()):,}",
+                    n=f"{int(other_.sum()):,}", m=f"{int(rev_.sum()):,}")
+                led = led[pay_ | rev_]
         if has(G, "installment_number"):
             led["inst_"] = parse_numbers(col(G, "installment_number"), "count")[0]
         led = led[led["payment_date"].notna()]
@@ -2785,7 +2865,7 @@ def main(argv=None):
         if dupr:
             full_dup = rp.duplicated().sum()
             if dupr > full_dup:
-                add("must", "dup_key", file=R, n=f"{dupr - full_dup:,}", key="(loan_id, installment_number)")
+                add("must", "dup_key", file=R, n=f"{dupr - full_dup:,}", what="(loan_id, installment_number)")
         rp = rp.drop_duplicates(["loan_id", "installment_number"])
     if raw["monthly_snapshot"] is not None:
         S = "monthly_snapshot"
@@ -2943,8 +3023,8 @@ def main(argv=None):
     elif sn is not None:
         absent = ~lo["loan_id"].isin(set(sn["loan_id"]))
         orphan = ~sn["loan_id"].isin(ids)
-        if orphan.any():
-            add("fyi", "orphan_rep", n=f"{sn.loc[orphan, 'loan_id'].nunique():,}")
+        if (orphan & ~sn["loan_id"].isin(nodate_ids)).any():
+            add("fyi", "orphan_rep", n=f"{sn.loc[orphan & ~sn['loan_id'].isin(nodate_ids), 'loan_id'].nunique():,}")
         sn = sn[~orphan]
 
     # ---- frequency, term unit, rate unit
