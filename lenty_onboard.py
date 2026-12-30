@@ -2177,6 +2177,8 @@ def markup_check(perf, lo):
 def draw_charts(vin, fpd, cm, outdir, level="full"):
     import matplotlib
     matplotlib.use("Agg")
+    import logging
+    logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)   # "findfont: ..." lines mean nothing to a user
     import matplotlib.pyplot as plt
     outdir.mkdir(parents=True, exist_ok=True)
     files = []

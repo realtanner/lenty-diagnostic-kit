@@ -824,6 +824,8 @@ CJK_FONTS = ["/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", "/usr/share/fonts/o
 def charts(out, lang, vin, fpd3, fpdk, k, roll, stock, seginfo, bm, level="full"):
     import matplotlib
     matplotlib.use("Agg")
+    import logging
+    logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)   # "findfont: ..." lines mean nothing to a user
     import matplotlib.pyplot as plt
     from matplotlib import font_manager
     if lang == "zh":
