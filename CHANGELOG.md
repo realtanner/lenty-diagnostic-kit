@@ -7,6 +7,7 @@ What changed in each version of the Lenty self-serve diagnostic kit. Each versio
 - A column headed like a term ("期数", "No. of repayments") on installment rows (a due date, no disbursement date) whose values count 1, 2, 3 ... within each loan is read as the installment number; the column mapping no longer calls it the loan term.
 - First run: missing packages are installed quietly (no pip notices, no font warnings in the output). If they can't be installed (no pip, a system-managed Python, no internet), the kit says why and prints the three commands to set up a separate Python environment, with your own file names filled in. Python older than 3.10 gets a plain message. README: Windows commands and checksum check.
 - Report page 1 ends with the words it uses, in plain language (90+ ratio, vintage, MOB, DPD, FPD, roll rate; only those on the page, as defined in appendix A), for owners with no risk team.
+- Report, section 8: the free analyst review now links to the request form on lentyai.com (in the report's language) besides the email address.
 
 ## v0.1.6 (2026-12-30)
 

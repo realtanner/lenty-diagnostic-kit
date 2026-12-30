@@ -205,7 +205,7 @@ S = {
   "h_next_ss": "8. Next step: a free review with a Lenty analyst",
   "ss_intro": "This report was drafted automatically from your files, by rules that don't know your business. In a free 2-week diagnostic, a Lenty analyst works through it with your team: checks every assumption in section 2 with you, adds the cuts that matter for your products (for example risk grade × term, or channel × new and repeat customers), and turns the recommendations into a short action plan.",
   "ss_how": "Same way of working as this report: the analysis runs in your environment, read-only, and your loan data stays with you. One short kick-off call and one 45-minute readout. Free for our first lenders, with no obligation to continue.",
-  "ss_cta": "Write to eric@lentyai.com to book it.",
+  "ss_cta": "Write to eric@lentyai.com to book it, or request it at https://lentyai.com/?utm_source=kit-report#apply.",
   # appendix
   "app_items": [
    "**Vintage DPD30+ / DPD90+:** balance more than 30 / 90 days past due at a given month on book, divided by the amount originated in that vintage. Point-in-time, balance-based; charged-off balance stays in 90+.",
@@ -376,7 +376,7 @@ S = {
   "h_next_ss": "8. 下一步：Lenty 分析师免费复核",
   "ss_intro": "这份报告是按你方文件自动生成的，规则并不了解你方业务。在免费的 2 周诊断里，Lenty 分析师和你方团队一起过一遍：逐条确认第 2 节的假设，加上对你方产品重要的交叉分析（例如评级 × 期限、渠道 × 新老客），把建议变成一份简短的行动计划。",
   "ss_how": "工作方式和这份报告相同：分析在你方环境里只读进行，贷款数据不出你方环境。一次简短的启动沟通，一次 45 分钟结果解读会。前几家出借方免费，之后是否继续由你方决定。",
-  "ss_cta": "写信到 eric@lentyai.com 预约。",
+  "ss_cta": "写信到 eric@lentyai.com 预约，或在 https://lentyai.com/zh?utm_source=kit-report#apply 申请。",
   "app_items": [
    "**Vintage DPD30+ / DPD90+：** 某账龄时逾期超过 30 / 90 天的余额 ÷ 该批次放款额。时点、金额口径；已核销余额留在 90+ 里。",
    "**账龄（MOB）：** MOB0 是放款当月月末。",
@@ -545,7 +545,7 @@ S = {
   "h_next_ss": "8. Langkah berikutnya: tinjauan gratis bersama analis Lenty",
   "ss_intro": "Laporan ini disusun otomatis dari file Anda, dengan aturan yang tidak mengenal bisnis Anda. Dalam diagnostik gratis 2 minggu, analis Lenty membahasnya bersama tim Anda: memeriksa setiap asumsi di bagian 2 bersama Anda, menambahkan potongan analisis yang penting untuk produk Anda (misalnya grade risiko × tenor, atau kanal × nasabah baru dan berulang), dan mengubah rekomendasi menjadi rencana aksi singkat.",
   "ss_how": "Cara kerjanya sama seperti laporan ini: analisis berjalan di lingkungan Anda dengan akses read-only, dan data pinjaman Anda tetap di tempat Anda. Satu panggilan singkat untuk memulai dan satu sesi pembahasan hasil selama 45 menit. Gratis untuk penyedia pinjaman pertama kami, tanpa kewajiban untuk melanjutkan.",
-  "ss_cta": "Tulis ke eric@lentyai.com untuk menjadwalkannya.",
+  "ss_cta": "Tulis ke eric@lentyai.com untuk menjadwalkannya, atau ajukan di https://lentyai.com/id?utm_source=kit-report#apply.",
   "bm_coop_note": "Tidak ada data keterlambatan bulanan yang dipublikasikan untuk koperasi, jadi dipakai angka publik yang paling dekat: perusahaan pembiayaan (multifinance), yang juga menyalurkan pinjaman dengan cicilan bulanan selama satu sampai tiga tahun. Platform P2P memberi pinjaman yang lebih pendek dan lebih berisiko, jadi TWP90-nya hanya ditampilkan sebagai konteks.",
   "app_items": [
    "**Vintage DPD30+ / DPD90+:** saldo yang terlambat lebih dari 30 / 90 hari pada bulan sejak pencairan tertentu, dibagi nominal pencairan vintage itu. Pada satu titik waktu, berbasis saldo; saldo yang dihapus buku tetap di 90+.",
