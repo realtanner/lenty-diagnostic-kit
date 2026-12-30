@@ -185,6 +185,13 @@ M.update({
  "rekening_id": ("{file} 里的「{col}」按贷款账号（koperasi 常见叫法）读成贷款编号，没有当成个人信息丢弃。如果它其实是借款人的银行账号，请告诉我们。",
                  "In {file}, '{col}' was read as the loan account number (the usual koperasi name) and used as the loan ID, not dropped as personal data. If it is the borrower's bank account instead, tell us."),
  "context_map": ("{file} 是收款记录（有付款日期、没有应还日期），所以这些列按「实收」读：{pairs}。", "{file} is a payment record (payment dates, no due dates), so these columns were read as amounts paid: {pairs}."),
+ "journal_read": ("{file} 是会计软件的记账凭证（每笔一行一个科目，借方、贷方）：借记现金或银行（{cash}）、贷记贷款科目（{acc}）的 {n} 笔按收款读，金额取收到的现金，本金和利息分在几行的合成一笔。全部 {tx} 笔凭证里，放款 {rel} 笔、核销 {wo} 笔、作废或金额为 0 的 {zero} 笔、其他（费用等）{other} 笔没有用。请确认这些就是收款的科目。",
+                   "{file} is an accounting journal (one line per account, debit and credit): the {n} entries that debit cash or a bank ({cash}) and credit a loan account ({acc}) were read as payments, using the cash received; principal and interest on separate lines count as one payment. Of the {tx} entries, {rel} loan releases, {wo} write-offs, {zero} voided or zero entries and {other} others (expenses and the like) were not used. Please confirm these are the accounts your collections go to."),
+ "journal_fee": ("{file}：同一笔收款里贷记到 {acc} 的金额按滞纳金读，记在「Late Fee」一列。", "{file}: in a payment, the amount credited to {acc} was read as the late charge (column 'Late Fee')."),
+ "journal_no_loan": ("{file} 看起来是会计软件的记账凭证（{cols}），但 {tx} 笔里没有一笔是借记现金或银行、贷记贷款科目的，所以认不出收款。请告诉我们贷款记在哪个科目（例如「Loans Receivable」「Piutang Pinjaman」），或者另外导出收款明细。",
+                     "{file} looks like an accounting journal ({cols}), but none of its {tx} entries debits cash or a bank and credits a loan account, so no payments could be found. Please tell us which account holds the loans (for example 'Loans Receivable' or 'Piutang Pinjaman'), or export the collections separately."),
+ "id_from_text": ("{file} 没有单独的贷款编号列，贷款编号是从「{col}」的文字里找出来的（{pct} 的行找到了放款表里的编号）。没找到编号的行没有用。",
+                  "{file} has no loan number column; the loan number was found inside the text of '{col}' ({pct} of rows hold a number from the loans file). Rows with no loan number found were not used."),
  "context_sched_p": ("{file} 是逐期还款计划（有应还日期和期号），所以这一列按「本期应还本金」读，不是放款金额：{pairs}。", "{file} is an installment schedule (due dates and installment numbers), so this column was read as the principal due in each installment, not the loan amount: {pairs}."),
  "context_sched": ("{file} 是逐期还款计划（有应还日期和期号），所以这一列按「本期应还利息」读，不是合同利率：{pairs}。", "{file} is an installment schedule (due dates and installment numbers), so this column was read as the interest due in each installment, not the contract rate: {pairs}."),
  "term_count": ("「{col}」是期数，每笔贷款的期限按它的还款频率换算（周 / 月等）。", "'{col}' counts installments; each loan's term follows its repayment frequency (weekly, monthly ...)."),
@@ -481,6 +488,10 @@ M_ID = {
 M_ID.update({
  "rekening_id": "Di {file}, '{col}' dibaca sebagai nomor rekening pinjaman (sebutan umum di koperasi) dan dipakai sebagai ID pinjaman, tidak dibuang sebagai data pribadi. Jika sebenarnya itu rekening bank peminjam, beri tahu kami.",
  "context_map": "{file} adalah catatan pembayaran (ada tanggal bayar, tanpa tanggal jatuh tempo), jadi kolom berikut dibaca sebagai nominal yang dibayar: {pairs}.",
+ "journal_read": "{file} adalah jurnal akuntansi (satu baris per akun, debit dan kredit): {n} transaksi yang mendebit kas atau bank ({cash}) dan mengkredit akun pinjaman ({acc}) dibaca sebagai pembayaran, memakai kas yang diterima; pokok dan bunga di baris terpisah dihitung satu pembayaran. Dari {tx} transaksi, {rel} pencairan pinjaman, {wo} hapus buku, {zero} yang dibatalkan atau bernilai nol dan {other} lainnya (biaya dan sejenisnya) tidak dipakai. Mohon konfirmasi bahwa ini akun tempat penerimaan angsuran dicatat.",
+ "journal_fee": "{file}: dalam satu pembayaran, jumlah yang dikredit ke {acc} dibaca sebagai denda keterlambatan (kolom 'Late Fee').",
+ "journal_no_loan": "{file} tampaknya jurnal akuntansi ({cols}), tetapi dari {tx} transaksinya tidak ada yang mendebit kas atau bank dan mengkredit akun pinjaman, jadi pembayaran tidak ditemukan. Mohon beri tahu akun mana yang mencatat pinjaman (misalnya 'Piutang Pinjaman' atau 'Loans Receivable'), atau ekspor penerimaan angsuran secara terpisah.",
+ "id_from_text": "{file} tidak punya kolom nomor pinjaman; nomor pinjaman diambil dari teks '{col}' ({pct} baris memuat nomor dari file pinjaman). Baris tanpa nomor pinjaman tidak dipakai.",
  "context_sched_p": "{file} adalah jadwal angsuran (ada tanggal jatuh tempo dan angsuran ke-), jadi kolom ini dibaca sebagai pokok angsuran per periode, bukan nilai pinjaman: {pairs}.",
  "context_sched": "{file} adalah jadwal angsuran (ada tanggal jatuh tempo dan angsuran ke-), jadi kolom ini dibaca sebagai bunga angsuran per periode, bukan suku bunga kontrak: {pairs}.",
  "term_count": "'{col}' adalah jumlah cicilan; tenor setiap pinjaman mengikuti frekuensi pembayarannya (mingguan, bulanan ...).",
@@ -1372,6 +1383,86 @@ def unwide(df):
         parts.append(d[filled])
     out = pd.concat(parts, ignore_index=True)
     return out, list(blocks), len(ks)
+
+# an accounting journal or general-ledger export (QuickBooks, Xero, Jurnal.id, Accurate, AutoCount, SQL Account, ...):
+# one line per account per transaction, with Account, Debit and Credit columns
+JR_ACC = re.compile(r"^(account|accounts|account_(name|description|desc|title)|akun|nama_akun|perkiraan|nama_perkiraan|akaun|nama_akaun|"
+                    r"gl_account|ledger_account|coa|split|科目|会计科目|科目名称)$")
+JR_DR = re.compile(r"^(debit|debet|dr|debit_amount|jumlah_debit|借方|借方金额)(_[a-z]{2,3})?$")
+JR_CR = re.compile(r"^(credit|kredit|cr|credit_amount|jumlah_kredit|贷方|贷方金额)(_[a-z]{2,3})?$")
+JR_DATE = re.compile(r"(^|_)(date|tanggal|tgl|tarikh|petsa)($|_)|日期")
+JR_NUM = re.compile(r"^(num|no|number|doc_no|document_no|voucher|voucher_no|no_bukti|nomor|no_transaksi|nomor_transaksi|no_voucher|"
+                     r"bil|no_rujukan|transaction_no|entry_no|journal_no|凭证号|凭证编号)$")
+JR_CODE = re.compile(r"^(account|akun|akaun|gl)_?(code|no|number|kode|kod)$|^(kode|kod|no)_(akun|akaun|perkiraan)$|科目编码|科目代码")
+JR_FEE = re.compile(r"late|penalt|denda|lewat|caj|charge|fee|multa|罚息|滞纳")
+JR_NAME = re.compile(r"^(name|customer|contact|kontak|pelanggan|nama|payee|pelanggan_name|客户|往来单位)$")
+JR_LOAN = re.compile(r"loan|receivable|piutang|pinjaman|pembiayaan|pautang|贷款|应收")
+JR_NOT_LOAN = re.compile(r"payable|hutang|\bbayar|allowance|provision|cadangan|penyisihan|interest income|应付|准备")
+JR_CASH = re.compile(r"cash|bank|\bkas\b|^kas|tunai|undeposited|gcash|maya|petty|savings|checking|current account|giro|tabungan|"
+                     r"现金|银行|库存现金|\bbca\b|\bbri\b|\bbni\b|mandiri|maybank|cimb|\bbdo\b|\bbpi\b|metrobank|landbank|rcbc|unionbank")
+
+
+def journal_receipts(df):
+    """An accounting journal: returns (one row per deposit that debits a cash or bank account and credits a loan
+    receivable account: date, number, name, memo, cash received; counts), or None when the table is not a journal."""
+    cols = list(df.columns)
+    pick = lambda rx: next((c for c in cols if rx.search(norm(c)) or rx.search(str(c).strip().lower())), None)
+    acc, dr, cr = pick(JR_ACC), pick(JR_DR), pick(JR_CR)
+    if not (acc and dr and cr) or len({acc, dr, cr}) < 3:
+        return None
+    dt, nm, num_ = pick(JR_DATE), pick(JR_NAME), pick(JR_NUM)
+    texts = [c for c in cols if c not in (acc, dr, cr, dt, nm, num_) and not JR_CODE.search(norm(c))
+             and not re.search(r"(^|_)(type|tipe|jenis|kind)($|_)|类型", norm(c))]
+    if not dt:
+        return None
+    s = lambda c: df[c].fillna("").astype(str).str.strip() if c else pd.Series([""] * len(df), index=df.index)
+    a_, d_raw, n_raw, nm_raw = s(acc), s(dt), s(num_), s(nm)
+    dv = parse_numbers(df[dr])[0].fillna(0.0) if dr else 0
+    cv = parse_numbers(df[cr])[0].fillna(0.0) if cr else 0
+    line = a_ != ""
+    if line.sum() < 10:
+        return None
+    texts = [c for c in texts if (s(c)[line] != "").any()]
+    gid, g, prev_line, last = [], 0, False, ("", "")
+    for i in range(len(df)):
+        if not line.iat[i]:
+            prev_line = False; gid.append(-1); continue
+        key = (d_raw.iat[i], n_raw.iat[i])
+        if not prev_line or (d_raw.iat[i] and (key != last)):
+            g += 1
+        if d_raw.iat[i]:
+            last = key
+        gid.append(g); prev_line = True
+    w = pd.DataFrame({"g": gid, "acc": a_.str.lower(), "ao": a_, "dr": dv, "cr": cv, "d": d_raw.replace("", np.nan), "n": n_raw.replace("", np.nan),
+                      "nm": nm_raw.replace("", np.nan), "t": [" ".join(x for x in r if x) for r in zip(*[s(c) for c in texts])] if texts else ""})
+    w = w[w["g"] >= 0]
+    w[["d", "n", "nm"]] = w.groupby("g")[["d", "n", "nm"]].transform(lambda x: x.ffill().bfill())
+    loan_acc = w["acc"].str.contains(JR_LOAN) & ~w["acc"].str.contains(JR_NOT_LOAN)
+    cash_acc = w["acc"].str.contains(JR_CASH) & ~loan_acc
+    fee_acc = w["acc"].str.contains(JR_FEE) & ~loan_acc & ~cash_acc
+    w["fee"] = np.where(fee_acc, w["cr"], 0.0)
+    w["lr_cr"], w["lr_dr"] = (loan_acc & (w["cr"] > 0)), (loan_acc & (w["dr"] > 0))
+    w["cash_dr"], w["cash_cr"] = np.where(cash_acc, w["dr"], 0.0), (cash_acc & (w["cr"] > 0))
+    g_ = w.groupby("g").agg(d=("d", "first"), n=("n", "first"), nm=("nm", "first"), lr_cr=("lr_cr", "any"), lr_dr=("lr_dr", "any"),
+                            cash=("cash_dr", "sum"), cash_cr=("cash_cr", "any"), amt=("dr", "sum"), fee=("fee", "sum"),
+                            t=("t", lambda x: " | ".join(dict.fromkeys(v for v in x if v))))
+    coll = g_[g_["lr_cr"] & (g_["cash"] > 0)]
+    cnt = {"tx": len(g_), "coll": len(coll), "release": int((g_["lr_dr"] & g_["cash_cr"]).sum()),
+           "writeoff": int((g_["lr_cr"] & (g_["cash"] <= 0) & (g_["amt"] > 0)).sum()),
+           "zero": int(((g_["amt"] == 0) & (g_["lr_cr"] | g_["lr_dr"] | (g_["cash"] == 0))).sum()),
+           "acc": sorted(set(w.loc[loan_acc & w["lr_cr"], "ao"]))[:3], "cash_acc": sorted(set(w.loc[cash_acc & (w["dr"] > 0) & w["g"].isin(coll.index), "ao"]))[:4],
+           "fee_acc": sorted(set(w.loc[fee_acc & (w["cr"] > 0) & w["g"].isin(coll.index), "ao"]))[:3],
+           "cols": [acc, dr, cr]}
+    cnt["other"] = cnt["tx"] - cnt["coll"] - cnt["release"] - cnt["writeoff"] - cnt["zero"]
+    out = pd.DataFrame({"Payment Date": coll["d"].fillna("").values, "Receipt No": coll["n"].fillna("").values,
+                        (nm or "Customer"): coll["nm"].fillna("").values, " + ".join(map(str, texts)) or "Memo": coll["t"].values,
+                        "Amount Paid": coll["cash"].map(lambda x: f"{x:.2f}").values})
+    if (coll["fee"] > 0).any():   # a late charge credited to its own income account: kept as the late fee inside the payment
+        out["Late Fee"] = coll["fee"].map(lambda x: f"{x:.2f}").values
+    memo = " + ".join(map(str, texts)) or "Memo"
+    cnt["src"] = {"Payment Date": dt, "Amount Paid": dr, f"{memo} (loan no.)": memo,
+                  "Late Fee": f'{cr} ({", ".join(cnt["fee_acc"])})'}
+    return out, cnt
 
 COUNTRY_SIGNS = {   # currency marks count 3, words seen in column headers count 1
     "ID": (r"\brp\.?\s*\d|\bidr\b|rupiah", {"tanggal", "tgl", "pinjaman", "angsuran", "cicilan", "bunga", "pokok", "nasabah", "kolektibilitas",
@@ -2363,6 +2454,18 @@ def main(argv=None):
                 v_ = t["df"][c_].fillna("").astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
                 if len(v_) and v_.isin(["0", "1", "2", "3", ""]).all():
                     t["df"][c_] = v_.map({"0": "days", "1": "weeks", "2": "months", "3": "years", "": ""})
+        j_ = journal_receipts(t["df"])
+        if j_ is not None:
+            t["df"], jc_ = j_
+            t["journal"] = jc_
+            if jc_["coll"]:
+                add("confirm", "journal_read", file=t["name"], n=f'{jc_["coll"]:,}', tx=f'{jc_["tx"]:,}', acc=jn(jc_["acc"]), cash=jn(jc_["cash_acc"]),
+                    rel=f'{jc_["release"]:,}', wo=f'{jc_["writeoff"]:,}', zero=f'{jc_["zero"]:,}', other=f'{max(jc_["other"], 0):,}')
+                if jc_["fee_acc"]:
+                    add("fyi", "journal_fee", file=t["name"], acc=jn(jc_["fee_acc"]))
+            else:
+                add("must", "journal_no_loan", file=t["name"], tx=jc_["tx"], cols=jn(jc_["cols"]))
+            continue
         w_ = unwide(t["df"])
         if w_ is not None:
             t["df"], blocks_, nk_ = w_
@@ -2459,6 +2562,28 @@ def main(argv=None):
             t["map"]["loan_id"], t["how"]["loan_id"], t["score"]["loan_id"] = best[1], "values", round(best[0], 2)
             t["unused"] = [c for c in t["unused"] if c != best[1]]
             add("confirm", "id_by_values", file=t["name"], col=best[1], pct=f"{100 * best[0]:.0f}%")
+            continue
+        # the loan number written inside a memo or description ("Payment PN-2025-01511", "OR#100001 / PN-2025-01511")
+        kn_up = {k.upper(): k for k in known if k}
+        tb = (0.0, None, None)
+        for c in t["df"].columns:
+            if c in t["map"].values() or c in t["pii"]:
+                continue
+            v = t["df"][c].fillna("").astype(str)
+            if not (v.str.len() > 0).mean() or not v.str.contains(r"[A-Za-z0-9]{2}.*\s|\s.*[A-Za-z0-9]{2}|[#/:]", regex=True).mean() > 0.3:
+                continue
+            ex = v.map(lambda x: next((kn_up[tok.upper()] for tok in re.findall(r"[A-Za-z0-9][A-Za-z0-9/_.\-]*[A-Za-z0-9]|[A-Za-z0-9]", x)
+                                       if tok.upper() in kn_up), ""))
+            hit = (ex != "").mean()
+            if hit > tb[0]:
+                tb = (hit, c, ex)
+        if tb[0] >= 0.5:
+            nc = f"{tb[1]} (loan no.)"
+            t["df"][nc] = tb[2].values
+            t["map"]["loan_id"], t["how"]["loan_id"], t["score"]["loan_id"] = nc, "text", round(tb[0], 2)
+            t["unused"] = [c for c in t["unused"] if c != tb[1]]
+            t["groups"] = table_groups(t["map"])
+            add("confirm", "id_from_text", file=t["name"], col=tb[1], pct=f"{100 * tb[0]:.0f}%")
     # a loan list with no repayment history in it: an installment amount or a first/last due date ("Ansuran Bulanan",
     # "Amortization", "Tarikh Ansuran Pertama", "Maturity") is kept as a loan-list field (t["llmap"]); when the history is a
     # collections ledger, reconstruct_schedule uses it for each installment's amount and due date. A split principal /
@@ -2497,9 +2622,11 @@ def main(argv=None):
         sig_first.setdefault(sig, t["name"])
     for t in tables:
         mapping_json[t["name"]] = {**t["map"], **t.get("llmap", {})}
+        if t.get("journal"):   # an accounting journal: name the columns of the file, not the payment rows built from it
+            mapping_json[t["name"]] = {f: t["journal"]["src"].get(c, c) for f, c in mapping_json[t["name"]].items()}
         if sig_first[t["_sig"]] != t["name"]:
             for f, c in (t["map"].items() if t["groups"] else []):
-                mapping_rows.append((t["name"], f, c, t["how"][f], fdef[f]["level"] if f in fdef else "optional"))
+                mapping_rows.append((t["name"], f, t.get("journal", {}).get("src", {}).get(c, c), t["how"][f], fdef[f]["level"] if f in fdef else "optional"))
             continue
         nm = T("sheets_same", L, file=t["_sig"][0], n=sig_n[t["_sig"]]) if sig_n[t["_sig"]] > 1 else t["name"]
         if t["pii"]:
@@ -2527,7 +2654,7 @@ def main(argv=None):
         if t["how"].get("loan_id") == "rekening":
             add("confirm", "rekening_id", file=nm, col=t["map"]["loan_id"])
         for f, c in t["map"].items():
-            mapping_rows.append((t["name"], f, c, t["how"][f], fdef[f]["level"] if f in fdef else "optional"))
+            mapping_rows.append((t["name"], f, t.get("journal", {}).get("src", {}).get(c, c), t["how"][f], fdef[f]["level"] if f in fdef else "optional"))
         for f, c in t.get("llmap", {}).items():
             mapping_rows.append((t["name"], f, c, t["llhow"].get(f) or "alias", "optional"))
     (out / "mapping_used.json").write_text(json.dumps(mapping_json, ensure_ascii=False, indent=2))
