@@ -185,6 +185,7 @@ M.update({
  "rekening_id": ("{file} 里的「{col}」按贷款账号（koperasi 常见叫法）读成贷款编号，没有当成个人信息丢弃。如果它其实是借款人的银行账号，请告诉我们。",
                  "In {file}, '{col}' was read as the loan account number (the usual koperasi name) and used as the loan ID, not dropped as personal data. If it is the borrower's bank account instead, tell us."),
  "context_map": ("{file} 是收款记录（有付款日期、没有应还日期），所以这些列按「实收」读：{pairs}。", "{file} is a payment record (payment dates, no due dates), so these columns were read as amounts paid: {pairs}."),
+ "context_sched_p": ("{file} 是逐期还款计划（有应还日期和期号），所以这一列按「本期应还本金」读，不是放款金额：{pairs}。", "{file} is an installment schedule (due dates and installment numbers), so this column was read as the principal due in each installment, not the loan amount: {pairs}."),
  "context_sched": ("{file} 是逐期还款计划（有应还日期和期号），所以这一列按「本期应还利息」读，不是合同利率：{pairs}。", "{file} is an installment schedule (due dates and installment numbers), so this column was read as the interest due in each installment, not the contract rate: {pairs}."),
  "term_count": ("「{col}」是期数，每笔贷款的期限按它的还款频率换算（周 / 月等）。", "'{col}' counts installments; each loan's term follows its repayment frequency (weekly, monthly ...)."),
  "rate_over_term": ("有 {n} 笔贷款的利率写的是整期利率（如「20% flat (24 linggo)」），已按期限摊成月利率。", "{n} loans state the rate for the whole term (e.g. '20% flat (24 linggo)'); spread over the term as a monthly rate."),
@@ -480,6 +481,7 @@ M_ID = {
 M_ID.update({
  "rekening_id": "Di {file}, '{col}' dibaca sebagai nomor rekening pinjaman (sebutan umum di koperasi) dan dipakai sebagai ID pinjaman, tidak dibuang sebagai data pribadi. Jika sebenarnya itu rekening bank peminjam, beri tahu kami.",
  "context_map": "{file} adalah catatan pembayaran (ada tanggal bayar, tanpa tanggal jatuh tempo), jadi kolom berikut dibaca sebagai nominal yang dibayar: {pairs}.",
+ "context_sched_p": "{file} adalah jadwal angsuran (ada tanggal jatuh tempo dan angsuran ke-), jadi kolom ini dibaca sebagai pokok angsuran per periode, bukan nilai pinjaman: {pairs}.",
  "context_sched": "{file} adalah jadwal angsuran (ada tanggal jatuh tempo dan angsuran ke-), jadi kolom ini dibaca sebagai bunga angsuran per periode, bukan suku bunga kontrak: {pairs}.",
  "term_count": "'{col}' adalah jumlah cicilan; tenor setiap pinjaman mengikuti frekuensi pembayarannya (mingguan, bulanan ...).",
  "rate_over_term": "{n} pinjaman mencantumkan bunga untuk seluruh tenor (misalnya '20% flat (24 minggu)'); dibagi rata sepanjang tenor menjadi bunga per bulan.",
@@ -1261,6 +1263,10 @@ def type_ok(series, fld):
         return not looks_names(v)
     if fld["field"] == "payment_frequency":
         return v.astype(str).map(parse_frequency).notna().mean() >= 0.8
+    if fld["field"] == "collectibility":   # Kol 1-5 or words; numeric status codes (Fineract 300 / 600) are not grades
+        x_ = pd.to_numeric(v.astype(str).str.strip(), errors="coerce")
+        if x_.notna().mean() >= 0.8 and (x_.dropna() > 5).mean() > 0.2:
+            return False
     if fld["field"] == "term_unit":      # "Merk/Type" (HONDA BEAT) is not a term unit
         vv = v.astype(str).str.strip().str.lower()
         return (vv.map(term_unit_of).notna() | vv.isin({"d", "w", "m", "h", "b"})).mean() >= 0.8
@@ -1570,6 +1576,20 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
             if cur:
                 mapping.pop(cur); how.pop(cur, None); score.pop(cur, None)
             mapping["due_interest"], how["due_interest"], score["due_interest"] = c, "context_sched", 0.85
+            used.add(c)
+            break
+    # the same for principal: on installment rows with no disbursement date, a bare "principal_amount" is the principal
+    # due in that installment (Apache Fineract's m_loan_repayment_schedule), not the loan amount
+    if {"due_date", "installment_number"} <= set(mapping) and "due_principal" not in mapping and "origination_date" not in mapping:
+        for c in cols:
+            if c in pii_cols or canon_tokens(c) - {"installment", "due", "amount"} != {"principal"}:
+                continue
+            cur = next((f for f, cc in mapping.items() if cc == c), None)
+            if cur not in (None, "origination_amount"):
+                continue
+            if cur:
+                mapping.pop(cur); how.pop(cur, None); score.pop(cur, None)
+            mapping["due_principal"], how["due_principal"], score["due_principal"] = c, "context_sched_p", 0.85
             used.add(c)
             break
     # a loan list (disbursement date, no payment date or installment number): a "total payable" or "paid" column is
@@ -2337,6 +2357,12 @@ def main(argv=None):
     if not tables and not issues:
         add("must", "no_tables")
     for t in tables:
+        # core-banking enum codes for a period unit ("term_period_frequency_enum" 0 / 1 / 2 / 3 in Apache Fineract / Mifos X)
+        for c_ in t["df"].columns:
+            if re.search(r"period_frequency_enum$|period_frequency_type$", norm(c_)):
+                v_ = t["df"][c_].fillna("").astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
+                if len(v_) and v_.isin(["0", "1", "2", "3", ""]).all():
+                    t["df"][c_] = v_.map({"0": "days", "1": "weeks", "2": "months", "3": "years", "": ""})
         w_ = unwide(t["df"])
         if w_ is not None:
             t["df"], blocks_, nk_ = w_
@@ -2495,6 +2521,9 @@ def main(argv=None):
         cs = [(f, c) for f, c in t["map"].items() if t["how"][f] == "context_sched"]
         if cs:
             add("fyi", "context_sched", file=nm, pairs=jn([f"{c} → {f}" for f, c in cs]))
+        cp_ = [(f, c) for f, c in t["map"].items() if t["how"][f] == "context_sched_p"]
+        if cp_:
+            add("fyi", "context_sched_p", file=nm, pairs=jn([f"{c} → {f}" for f, c in cp_]))
         if t["how"].get("loan_id") == "rekening":
             add("confirm", "rekening_id", file=nm, col=t["map"]["loan_id"])
         for f, c in t["map"].items():
