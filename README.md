@@ -30,4 +30,14 @@ git -C lenty-kit describe --tags --exact-match   # should print v0.1.6
 
 The SHA-256 checksum of every file is published by the Lenty connector: ask it for the diagnostic kit (`get_diagnostic_kit`), save the checksum lines it gives as `lenty-kit/SHA256SUMS`, and run `sha256sum -c lenty-kit/SHA256SUMS` (on macOS: `shasum -a 256 -c lenty-kit/SHA256SUMS`). Every file should print `OK`; if one doesn't, don't run the kit and write to eric@lentyai.com.
 
-Needs Python 3.10+ with pandas, numpy, matplotlib, openpyxl (installed automatically if missing) and reportlab for the PDF. Questions: eric@lentyai.com
+On Windows, use `python` (or `py`) instead of `python3`, and check the files with PowerShell: `Get-FileHash -Algorithm SHA256 lenty-kit\lenty_selfserve.py` for each file, compared with the checksum lines.
+
+Needs Python 3.10+ with pandas, numpy, matplotlib, openpyxl and reportlab (for the PDF). On the first run the kit installs whichever are missing with pip. If that isn't possible (no pip, a system-managed Python, no internet), it stops and prints the three commands to set up a separate environment once:
+
+```bash
+python3 -m venv lenty-venv
+lenty-venv/bin/pip install pandas numpy matplotlib openpyxl reportlab     # Windows: lenty-venv\Scripts\pip
+lenty-venv/bin/python -I lenty-kit/lenty_selfserve.py LOANS.xlsx ...       # Windows: lenty-venv\Scripts\python
+```
+
+Questions: eric@lentyai.com
