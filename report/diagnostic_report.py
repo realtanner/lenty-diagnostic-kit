@@ -86,6 +86,10 @@ S = {
   "aq_small": "No monthly batch has {n} or more loans yet, so the vintage table is left out; a rate on fewer loans would mostly be chance. The whole-book figures are in section 6.",
   "seg_small": "Comparing segments needs at least 300 loans that are three months or older. This book has fewer, so the section is left empty for now.",
   "ew_no_roll": "Roll rates need loan status in at least two consecutive months, which this data does not include.",
+ "ew_fpd_pooled": " Taking all months together, {fpd} of the {n} loans whose first installment has fallen due were still not fully paid {k} days later.",
+ "ew_roll_small": "Each month fewer than {n} loans sit in each delinquency step, so monthly roll rates are not shown.",
+ "ew_roll_pooled": " Over the last six months together, {cm1} of the current balance slipped into 1–30 days late each month (C-M1).",
+ "hl_small_book": "Across the whole book: at the last month-end {r30} of the balance still owed was more than 30 days late and {r90} more than 90 days late.{more}",
   "aq_status_intro": "This data shows each loan's status on one date only ({d}), so each vintage appears once, at its current age. Rates are the past-due balance divided by the amount originated. Older vintages have had longer to fall behind, so compare vintages of similar age; full vintage curves need monthly history.",
   "aq_t_mob": "MOB now",
   "ch_vin_now": "Current DPD30+ and DPD90+ by vintage (one status date)",
@@ -264,6 +268,10 @@ S = {
   "aq_small": "还没有哪个月的放款批次达到 {n} 笔，所以批次表先不列；笔数太少时比例多半是偶然。全盘数字见第 6 节。",
   "seg_small": "客群对比需要至少 300 笔放款满 3 个月的贷款，这份数据还不够，所以这一节先空着。",
   "ew_no_roll": "迁徙率需要至少连续两个月的贷款状态，这份数据里没有。",
+ "ew_fpd_pooled": "把所有月份合起来看，首期已到期的 {n} 笔贷款里，{fpd} 在到期 {k} 天后还没还清。",
+ "ew_roll_small": "每个月处在同一逾期档的贷款都不到 {n} 笔，所以按月的迁徙率先不列。",
+ "ew_roll_pooled": "把最近 6 个月合起来看，每月有 {cm1} 的正常余额滚进逾期 1–30 天（C-M1）。",
+ "hl_small_book": "全盘看：最近一个月末，在贷余额里逾期 30 天以上的占 {r30}，90 天以上的占 {r90}。{more}",
   "aq_status_intro": "这份数据只有每笔贷款在一个日期（{d}）的状态，所以每个批次只出现一次，对应它现在的账龄。比例 = 逾期余额 ÷ 放款金额。老批次逾期的时间更长，只宜和账龄相近的批次比较；完整的批次曲线需要月度历史数据。",
   "aq_t_mob": "当前账龄",
   "ch_vin_now": "各批次当前 DPD30+ 和 DPD90+（同一状态日）",
@@ -434,6 +442,10 @@ S = {
   "aq_small": "Belum ada kelompok bulanan dengan {n} pinjaman atau lebih, jadi tabel vintage tidak ditampilkan; rasio dari pinjaman yang lebih sedikit sebagian besar hanya kebetulan. Angka seluruh portofolio ada di bagian 6.",
   "seg_small": "Perbandingan segmen memerlukan setidaknya 300 pinjaman yang berumur tiga bulan atau lebih. Portofolio ini belum mencapainya, jadi bagian ini dikosongkan untuk sementara.",
   "ew_no_roll": "Roll rate memerlukan status pinjaman pada setidaknya dua bulan berturut-turut, yang tidak ada di data ini.",
+ "ew_fpd_pooled": " Jika semua bulan digabung, {fpd} dari {n} pinjaman yang cicilan pertamanya sudah jatuh tempo belum lunas {k} hari kemudian.",
+ "ew_roll_small": "Setiap bulan kurang dari {n} pinjaman berada di tiap kelompok keterlambatan, jadi roll rate bulanan tidak ditampilkan.",
+ "ew_roll_pooled": " Jika enam bulan terakhir digabung, {cm1} saldo lancar bergeser ke terlambat 1–30 hari setiap bulan (C-M1).",
+ "hl_small_book": "Untuk seluruh portofolio: pada akhir bulan terakhir {r30} saldo yang masih berjalan terlambat lebih dari 30 hari dan {r90} lebih dari 90 hari.{more}",
   "aq_status_intro": "Data ini hanya menunjukkan status setiap pinjaman pada satu tanggal ({d}), jadi setiap vintage muncul sekali, pada umurnya saat ini. Rasio adalah saldo terlambat dibagi nominal pencairan. Vintage yang lebih tua punya waktu lebih lama untuk tertunggak, jadi bandingkan vintage dengan umur yang mirip; kurva vintage lengkap memerlukan riwayat bulanan.",
   "aq_t_mob": "MOB saat ini",
   "ch_vin_now": "DPD30+ dan DPD90+ terkini per vintage (satu tanggal status)",
@@ -1035,6 +1047,19 @@ def build(args):
     fpd3 = fpd_table(rp, lo, as_of, 3, min_n)
     fpdk = fpd_table(rp, lo, as_of, args.fpd_days, min_n)
     roll, roll_all = roll_table(pf, min_n)
+    # a small book: no single month reaches min_n, but all months together may (said as such, never as a monthly figure)
+    small_fpd = small_cm1 = None
+    if not len(fpdk):
+        try:
+            fa = fpd_table(rp, lo, as_of, args.fpd_days, 0)
+            if fa["loans_due"].sum() >= min_n:
+                small_fpd = dict(fpd=float((fa["fpd"] * fa["loans_due"]).sum() / fa["loans_due"].sum()), n=int(fa["loans_due"].sum()))
+        except Exception:
+            small_fpd = None
+    if len(roll_all) and roll.dropna(how="all", subset=["C-M1", "M1-M2", "M2-M3", "M3-M4"]).empty:
+        months_ = sorted(roll_all["obs_month"].unique())[-6:]
+        c_ = pooled_roll(roll_all, months_, min_n)["C-M1"]
+        small_cm1 = float(c_) if np.isfinite(c_) else None
     seg = segments(pf, lo, lang, min_n, args.ftp, level, has_int)
     files = charts(out, lang, vin, fpd3, fpdk, args.fpd_days, roll, stock, seg, bm, level)
     k = args.fpd_days
@@ -1221,6 +1246,10 @@ def build(args):
                             cm1=P(avg_roll["C-M1"]), m12=P(avg_roll["M1-M2"], 1)))
     if not finds:
         finds.append(tr(lang, "hl_too_small", loans=N(H["loans_used"]), n=min_n))
+        if last is not None and pd.notna(last.get("r30")):
+            more = (tr(lang, "ew_fpd_pooled", fpd=P(small_fpd["fpd"]), n=N(small_fpd["n"]), k=args.fpd_days) if small_fpd else "") + \
+                   (tr(lang, "ew_roll_pooled", cm1=P(small_cm1)) if small_cm1 is not None else "")
+            finds.append(tr(lang, "hl_small_book", r30=P(last["r30"]), r90=P(last["r90"]), more=more))
     for i, f_ in enumerate(finds, 1):
         w(f"{i}. {f_}")
     w("")
@@ -1338,7 +1367,8 @@ def build(args):
     w("")
     if not len(fpd3) and not len(fpdk):
         has_inst = len(rp) > 0 and rp["due_date"].notna().any() and rp["payment_date"].notna().any()
-        w(tr(lang, "ew_fpd_small", n=min_n) if has_inst else tr(lang, "ew_no_fpd"))
+        w(tr(lang, "ew_fpd_small", n=min_n) + (tr(lang, "ew_fpd_pooled", fpd=P(small_fpd["fpd"]), n=N(small_fpd["n"]), k=args.fpd_days)
+                                                if small_fpd else "") if has_inst else tr(lang, "ew_no_fpd"))
         w("")
     else:
         w(tr(lang, "ew_fpd_intro", k=k))
@@ -1353,7 +1383,9 @@ def build(args):
         w(f"![{tr(lang, 'ch_fpd')}]({files['ch_fpd']})")
         w("")
     rt = roll.dropna(how="all", subset=["C-M1", "M1-M2", "M2-M3", "M3-M4"])
-    w(tr(lang, "ew_roll_intro") if len(rt) else tr(lang, "ew_no_roll"))
+    w(tr(lang, "ew_roll_intro") if len(rt) else
+      (tr(lang, "ew_roll_small", n=min_n) + (tr(lang, "ew_roll_pooled", cm1=P(small_cm1)) if small_cm1 is not None else ""))
+      if len(roll_all) and roll_all["n"].sum() > 0 else tr(lang, "ew_no_roll"))
     w("")
     rt = roll.dropna(how="all", subset=["C-M1", "M1-M2", "M2-M3", "M3-M4"]).tail(6)
     rows = [[r["obs_month"]] + [P(r[c]) if pd.notna(r[c]) else "" for c in ("C-M1", "M1-M2", "M2-M3", "M3-M4")] for _, r in rt.iterrows()]
