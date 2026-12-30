@@ -1555,6 +1555,16 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
             if f == "total_payable" and f not in mapping and c not in used and type_ok(df[c], byname[f]) and fuzzy_ok(df[c], f, c):
                 mapping[f], how[f], score[f] = c, "fuzzy", round(s, 2)
                 used.add(c)
+    # installment rows (a due date, no disbursement date) with a term-like column that counts 1, 2, 3 ... within each loan
+    # ("期数", "No. of repayments"): it is the installment number, not the term
+    if "loan_term" in mapping and "installment_number" not in mapping and "due_date" in mapping and "loan_id" in mapping \
+            and "origination_date" not in mapping:
+        v_ = pd.to_numeric(df[mapping["loan_term"]], errors="coerce")
+        if v_.notna().mean() > 0.9:
+            g_ = v_.groupby(df[mapping["loan_id"]].astype(str).str.strip())
+            if g_.size().max() > 1 and (g_.min() == 1).mean() > 0.9 and (g_.nunique() == g_.size()).mean() > 0.9:
+                c_ = mapping.pop("loan_term"); how.pop("loan_term", None); score.pop("loan_term", None)
+                mapping["installment_number"], how["installment_number"], score["installment_number"] = c_, "values", 0.9
     # a fuzzy match only counts if its group also has another matched field
     for grp in ("loans", "repayments", "monthly_snapshot"):
         gf = [f for f in mapping if f != "loan_id" and grp in byname[f]["groups"]]
