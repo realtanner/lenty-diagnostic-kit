@@ -4,6 +4,7 @@ What changed in each version of the Lenty self-serve diagnostic kit. Each versio
 
 ## v0.1.8 (unreleased)
 
+- General ledgers grouped by account (a "Buku Besar" / General Ledger export with an account heading above each block and no account column): the headings are read as the account, and one entry's lines in different blocks are put back together by date and number. When only the loan account's block is exported, its credits are read as principal repaid (an installment counts as paid once its principal is in) and section 2 asks to confirm that no write-offs sit in it.
 - Report page 1 has one small chart under the headline: the book's 90+ ratio over the last 12 months with the industry figure (and the regulator's flag line where there is one), or, without month-end figures, DPD30+ at MOB3 of the latest vintages.
 
 ## v0.1.7 (2026-12-31)
