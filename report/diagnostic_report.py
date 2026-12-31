@@ -86,6 +86,10 @@ S = {
   "aq_small": "No monthly batch has {n} or more loans yet, so the vintage table is left out; a rate on fewer loans would mostly be chance. The whole-book figures are in section 6.",
   "seg_small": "Comparing segments needs at least 300 loans that are three months or older. This book has fewer, so the section is left empty for now.",
   "ew_no_roll": "Roll rates need loan status in at least two consecutive months, which this data does not include.",
+ "ew_fpd_pooled": " Taking all months together, {fpd} of the {n} loans whose first installment has fallen due were still not fully paid {k} days later.",
+ "ew_roll_small": "Each month fewer than {n} loans sit in each delinquency step, so monthly roll rates are not shown.",
+ "ew_roll_pooled": " Over the last six months together, {cm1} of the current balance slipped into 1–30 days late each month (C-M1).",
+ "hl_small_book": "Across the whole book: at the last month-end {r30} of the balance still owed was more than 30 days late and {r90} more than 90 days late.{more}",
   "aq_status_intro": "This data shows each loan's status on one date only ({d}), so each vintage appears once, at its current age. Rates are the past-due balance divided by the amount originated. Older vintages have had longer to fall behind, so compare vintages of similar age; full vintage curves need monthly history.",
   "aq_t_mob": "MOB now",
   "ch_vin_now": "Current DPD30+ and DPD90+ by vintage (one status date)",
@@ -264,6 +268,10 @@ S = {
   "aq_small": "还没有哪个月的放款批次达到 {n} 笔，所以批次表先不列；笔数太少时比例多半是偶然。全盘数字见第 6 节。",
   "seg_small": "客群对比需要至少 300 笔放款满 3 个月的贷款，这份数据还不够，所以这一节先空着。",
   "ew_no_roll": "迁徙率需要至少连续两个月的贷款状态，这份数据里没有。",
+ "ew_fpd_pooled": "把所有月份合起来看，首期已到期的 {n} 笔贷款里，{fpd} 在到期 {k} 天后还没还清。",
+ "ew_roll_small": "每个月处在同一逾期档的贷款都不到 {n} 笔，所以按月的迁徙率先不列。",
+ "ew_roll_pooled": "把最近 6 个月合起来看，每月有 {cm1} 的正常余额滚进逾期 1–30 天（C-M1）。",
+ "hl_small_book": "全盘看：最近一个月末，在贷余额里逾期 30 天以上的占 {r30}，90 天以上的占 {r90}。{more}",
   "aq_status_intro": "这份数据只有每笔贷款在一个日期（{d}）的状态，所以每个批次只出现一次，对应它现在的账龄。比例 = 逾期余额 ÷ 放款金额。老批次逾期的时间更长，只宜和账龄相近的批次比较；完整的批次曲线需要月度历史数据。",
   "aq_t_mob": "当前账龄",
   "ch_vin_now": "各批次当前 DPD30+ 和 DPD90+（同一状态日）",
@@ -434,6 +442,10 @@ S = {
   "aq_small": "Belum ada kelompok bulanan dengan {n} pinjaman atau lebih, jadi tabel vintage tidak ditampilkan; rasio dari pinjaman yang lebih sedikit sebagian besar hanya kebetulan. Angka seluruh portofolio ada di bagian 6.",
   "seg_small": "Perbandingan segmen memerlukan setidaknya 300 pinjaman yang berumur tiga bulan atau lebih. Portofolio ini belum mencapainya, jadi bagian ini dikosongkan untuk sementara.",
   "ew_no_roll": "Roll rate memerlukan status pinjaman pada setidaknya dua bulan berturut-turut, yang tidak ada di data ini.",
+ "ew_fpd_pooled": " Jika semua bulan digabung, {fpd} dari {n} pinjaman yang cicilan pertamanya sudah jatuh tempo belum lunas {k} hari kemudian.",
+ "ew_roll_small": "Setiap bulan kurang dari {n} pinjaman berada di tiap kelompok keterlambatan, jadi roll rate bulanan tidak ditampilkan.",
+ "ew_roll_pooled": " Jika enam bulan terakhir digabung, {cm1} saldo lancar bergeser ke terlambat 1–30 hari setiap bulan (C-M1).",
+ "hl_small_book": "Untuk seluruh portofolio: pada akhir bulan terakhir {r30} saldo yang masih berjalan terlambat lebih dari 30 hari dan {r90} lebih dari 90 hari.{more}",
   "aq_status_intro": "Data ini hanya menunjukkan status setiap pinjaman pada satu tanggal ({d}), jadi setiap vintage muncul sekali, pada umurnya saat ini. Rasio adalah saldo terlambat dibagi nominal pencairan. Vintage yang lebih tua punya waktu lebih lama untuk tertunggak, jadi bandingkan vintage dengan umur yang mirip; kurva vintage lengkap memerlukan riwayat bulanan.",
   "aq_t_mob": "MOB saat ini",
   "ch_vin_now": "DPD30+ dan DPD90+ terkini per vintage (satu tanggal status)",
@@ -997,6 +1009,350 @@ def seglabel(lang, r, cap=False):
     t = f"{d.lower()} {r['level']}{cur}"
     return t[0].upper() + t[1:] if cap else t
 
+# ======================================================================== summary tables only (no loan-level data)
+S["en"].update({
+ "ag_cover": "Data: summary tables ({kinds}){vins}; observed through {obs}.",
+ "ag_vins": ", {n} disbursement months from {first} to {last}",
+ "ag_vins_amt": ", {n} disbursement months from {first} to {last} ({amount}{cur} disbursed)",
+ "ag_k_vintage": "balances by disbursement month and months on book", "ag_k_triangle": "a vintage triangle of rates",
+ "ag_k_stock": "month-end balances by days-late band",
+ "ag_hl_stock": "At the end of {month}, {r30} of your open balance was more than 30 days late and {r90} more than 90 days late.",
+ "ag_hl_stock90": "At the end of {month}, {r90} of your open balance was more than 90 days late.",
+ "ag_hl_cm1": "From the month-end totals, about {cm1} of the current balance a month earlier was 1-30 days late a month later (average of the last {nm} months; an approximation, see section 4).",
+ "ag_hl_limits": "These are summary tables, so first-payment default, loan-by-loan roll rates and customer groups are not in this report. An export with one row per loan adds them (section 7).",
+ "ag_dq_intro": "We read summary tables in your environment instead of one row per loan ({kinds}). Each column was read as listed below; nothing was rebuilt or estimated.",
+ "ag_dq_t_file": "File", "ag_dq_t_col": "Your column", "ag_dq_t_read": "Read as",
+ "ag_aq_none": "These tables have no balances by disbursement month and months on book, so the vintage view is not shown. A vintage summary (disbursement month by months on book, with the late balances and the amount disbursed) or loan-level data adds it.",
+ "ag_aq_noloans": "The tables give no loan counts, so vintages with few loans are not hidden. Rates of small vintages jump around; read them with care.",
+ "ag_ew_fpd": "First payment default needs each loan's first installment, which summary tables don't have, so it is not shown.",
+ "ag_ew_cm1": "With month-end totals only, C-M1 is approximated as this month's 1-30 days late balance divided by last month's current balance. Loans disbursed during the month, and loans that catch up or pay off, move this figure, so read it as a trend rather than an exact rate. Later roll rates (M1-M2 and on) need loan-level status and are not shown.",
+ "ag_ew_nocm1": "Roll rates need month-end balances by days-late band in consecutive months (at least current and 1-30 days late), which these tables don't have.",
+ "ag_t_c30": "30+ ratio", "ag_t_c90": "90+ ratio", "ag_t_bal": "Open balance", "ag_t_cm1": "C-M1 (approx.)",
+ "ag_seg": "Comparing customer groups (product, term, amount, new and repeat customers) needs one row per loan, which these tables don't have.",
+ "ag_bm_nostock": "The industry figures are a 90+ ratio of the open balance at month end. Your tables give no month-end balances by days-late band, so only the industry figures are listed.",
+ "ag_rec_export_t": "Export one row per loan for the full diagnostic",
+ "ag_rec_export_b": "Summary tables show where the book stands, not why. The loan list with repayments (or monthly loan status) adds first-payment default, loan-by-loan roll rates and the customer groups behind the losses. The kit reads the usual exports of loan software; section 5 of the documentation lists which ones to take.",
+ "ag_rec_watch_t": "Add each new vintage to the table every month",
+ "ag_rec_watch_b": "{metric} at MOB{mob}: the last {n} vintages {new}, the {n} before {old}. Keep the same table each month and look into any vintage that passes 1.25 times the average of the six before it.",
+ "ag_rec_watch_b0": "Keep the same table each month and look into any vintage whose DPD30+ at MOB3 passes 1.25 times the average of the six before it.",
+ "ag_rec_stock_t": "Add month-end balances by days-late band",
+ "ag_rec_stock_b": "A month-end table of the open balance split by days late (current, 1-30, 31-60, 61-90, 91-180, over 180) gives the whole book's 30+ and 90+ ratios, the industry comparison and an approximate C-M1. Most loan software can export it as an aging report.",
+ "ag_rec_flag_b": "Your 90+ ratio is {own}, already {gap} points above the line. Move collections earlier on the balances 1-30 and 31-60 days late, see which disbursement months carry most of the late balance (section 3), and track the ratio monthly until it is back under the line. Loan-level data would show which customer groups to slow.",
+ "ag_app": "Summary tables: vintage rates are the late balance (or the rate in your table) at each month on book divided by the amount disbursed in that month; the book's 30+ and 90+ ratios are the late balance at month end divided by the open balance; C-M1 is approximated from month-end totals as described in section 4.",
+})
+S["zh"].update({
+ "ag_cover": "数据：汇总表（{kinds}）{vins}；表现观察到 {obs}。",
+ "ag_vins": "，{n} 个放款月，{first} 至 {last}",
+ "ag_vins_amt": "，{n} 个放款月，{first} 至 {last}（放款 {amount}{cur}）",
+ "ag_k_vintage": "按放款月和账龄的余额", "ag_k_triangle": "批次逾期率三角表", "ag_k_stock": "按月末的逾期档位余额",
+ "ag_hl_stock": "{month} 月末，在贷余额中逾期 30 天以上占 {r30}，90 天以上占 {r90}。",
+ "ag_hl_stock90": "{month} 月末，在贷余额中逾期 90 天以上占 {r90}。",
+ "ag_hl_cm1": "按月末合计粗算，上月正常的余额大约有 {cm1} 在一个月后逾期 1–30 天（最近 {nm} 个月平均；是近似值，见第 4 节）。",
+ "ag_hl_limits": "这些是汇总表，报告里没有首期逾期、按笔算的迁徙率和客群对比；有逐笔数据（每笔贷款一行）就能补上（见第 7 节）。",
+ "ag_dq_intro": "在你方环境里读的是汇总表，不是逐笔数据（{kinds}）。每一列怎么读的列在下面；没有反推，也没有估算。",
+ "ag_dq_t_file": "文件", "ag_dq_t_col": "你方列名", "ag_dq_t_read": "读作",
+ "ag_aq_none": "这些表里没有按放款月和账龄的余额，所以没有批次表现。有一张批次汇总表（放款月 × 账龄，带逾期余额和放款金额），或者逐笔数据，就能补上。",
+ "ag_aq_noloans": "表里没有放款笔数，笔数少的批次没法藏起来；小批次的比例波动大，读的时候留意。",
+ "ag_ew_fpd": "首期逾期要看每笔贷款的第一期，汇总表里没有，所以不展示。",
+ "ag_ew_cm1": "只有月末合计时，C-M1 用「本月逾期 1–30 天的余额 ÷ 上月正常的余额」粗算。当月新放的贷款、追上还款或提前结清的贷款都会影响这个数，所以看趋势，不当精确比例。后面几档的迁徙率（M1-M2 等）要逐笔状态，不展示。",
+ "ag_ew_nocm1": "迁徙率要连续几个月的月末分档余额（至少有正常和逾期 1–30 天），这些表里没有。",
+ "ag_t_c30": "30+ 比例", "ag_t_c90": "90+ 比例", "ag_t_bal": "在贷余额", "ag_t_cm1": "C-M1（近似）",
+ "ag_seg": "客群对比（产品、期限、金额、新老客）要每笔贷款一行的数据，这些表里没有。",
+ "ag_bm_nostock": "行业数字是月末在贷余额里 90 天以上的占比。你方的表里没有月末分档余额，所以只列行业数字。",
+ "ag_rec_export_t": "导出逐笔数据，做完整诊断",
+ "ag_rec_export_b": "汇总表能看出盘子现在怎样，看不出为什么。贷款清单加还款记录（或每月贷款状态）能补上首期逾期、按笔算的迁徙率，以及损失集中在哪些客群。诊断包能读常见放贷软件的导出；文档第 5 节写了各家导出哪几张。",
+ "ag_rec_watch_t": "每月把新批次加进这张表",
+ "ag_rec_watch_b": "MOB{mob} 的 {metric}：最近 {n} 个批次 {new}，之前 {n} 个 {old}。每月照同一张表更新，某个批次超过前 6 个批次平均的 1.25 倍就查原因。",
+ "ag_rec_watch_b0": "每月照同一张表更新，某个批次 MOB3 的 DPD30+ 超过前 6 个批次平均的 1.25 倍就查原因。",
+ "ag_rec_stock_t": "补一张月末分档余额表",
+ "ag_rec_stock_b": "按月末把在贷余额按逾期天数分档（正常、1–30、31–60、61–90、91–180、180 天以上），就能算全盘 30+ 和 90+ 比例、和行业比，还能粗算 C-M1。多数放贷软件能导出账龄报表。",
+ "ag_rec_flag_b": "你方 90+ 比例 {own}，已经高出这条线 {gap} 个点。建议催收前移到逾期 1–30 天和 31–60 天的余额，看哪些放款月占了大部分逾期余额（第 3 节），每月盯这个比例直到回到线下。有逐笔数据就能看出该收紧哪些客群。",
+ "ag_app": "汇总表：批次比例 = 每个账龄的逾期余额（或表里给的比例）÷ 该月放款金额；全盘 30+、90+ 比例 = 月末逾期余额 ÷ 在贷余额；C-M1 按第 4 节写的办法用月末合计粗算。",
+})
+S["id"].update({
+ "ag_cover": "Data: tabel ringkasan ({kinds}){vins}; kinerja diamati hingga {obs}.",
+ "ag_vins": ", {n} bulan pencairan dari {first} sampai {last}",
+ "ag_vins_amt": ", {n} bulan pencairan dari {first} sampai {last} ({amount}{cur} dicairkan)",
+ "ag_k_vintage": "saldo per bulan pencairan dan bulan sejak pencairan", "ag_k_triangle": "tabel segitiga rasio per angkatan",
+ "ag_k_stock": "saldo akhir bulan per rentang hari keterlambatan",
+ "ag_hl_stock": "Pada akhir {month}, {r30} dari saldo terbuka Anda terlambat lebih dari 30 hari dan {r90} lebih dari 90 hari.",
+ "ag_hl_stock90": "Pada akhir {month}, {r90} dari saldo terbuka Anda terlambat lebih dari 90 hari.",
+ "ag_hl_cm1": "Dari total akhir bulan, sekitar {cm1} dari saldo lancar sebulan sebelumnya menjadi terlambat 1-30 hari sebulan kemudian (rata-rata {nm} bulan terakhir; angka perkiraan, lihat bagian 4).",
+ "ag_hl_limits": "Ini tabel ringkasan, jadi gagal bayar cicilan pertama, roll rate per pinjaman dan kelompok nasabah tidak ada di laporan ini. Data satu baris per pinjaman menambahkannya (bagian 7).",
+ "ag_dq_intro": "Yang kami baca di lingkungan Anda adalah tabel ringkasan, bukan satu baris per pinjaman ({kinds}). Setiap kolom dibaca seperti di bawah; tidak ada yang direkonstruksi atau diperkirakan.",
+ "ag_dq_t_file": "File", "ag_dq_t_col": "Kolom Anda", "ag_dq_t_read": "Dibaca sebagai",
+ "ag_aq_none": "Tabel ini tidak berisi saldo per bulan pencairan dan bulan sejak pencairan, jadi kinerja per angkatan tidak ditampilkan. Tabel ringkasan angkatan (bulan pencairan × bulan sejak pencairan, dengan saldo terlambat dan nominal pencairan) atau data per pinjaman menambahkannya.",
+ "ag_aq_noloans": "Tabel tidak memuat jumlah pinjaman, jadi angkatan dengan sedikit pinjaman tidak disembunyikan. Rasio angkatan kecil naik-turun tajam; bacalah dengan hati-hati.",
+ "ag_ew_fpd": "Gagal bayar cicilan pertama memerlukan cicilan pertama tiap pinjaman, yang tidak ada di tabel ringkasan, jadi tidak ditampilkan.",
+ "ag_ew_cm1": "Dengan total akhir bulan saja, C-M1 diperkirakan sebagai saldo terlambat 1-30 hari bulan ini dibagi saldo lancar bulan lalu. Pinjaman yang dicairkan dalam bulan itu, serta pinjaman yang mengejar ketinggalan atau lunas, ikut menggeser angka ini, jadi bacalah sebagai tren, bukan rasio yang tepat. Roll rate berikutnya (M1-M2 dan seterusnya) memerlukan status per pinjaman dan tidak ditampilkan.",
+ "ag_ew_nocm1": "Roll rate memerlukan saldo akhir bulan per rentang hari keterlambatan pada bulan-bulan berturut-turut (minimal lancar dan terlambat 1-30 hari), yang tidak ada di tabel ini.",
+ "ag_t_c30": "Rasio 30+", "ag_t_c90": "Rasio 90+", "ag_t_bal": "Saldo terbuka", "ag_t_cm1": "C-M1 (perkiraan)",
+ "ag_seg": "Perbandingan kelompok nasabah (produk, tenor, nominal, nasabah baru dan lama) memerlukan satu baris per pinjaman, yang tidak ada di tabel ini.",
+ "ag_bm_nostock": "Angka industri adalah rasio 90+ dari saldo terbuka pada akhir bulan. Tabel Anda tidak memuat saldo akhir bulan per rentang hari keterlambatan, jadi hanya angka industri yang dicantumkan.",
+ "ag_rec_export_t": "Ekspor satu baris per pinjaman untuk diagnosis lengkap",
+ "ag_rec_export_b": "Tabel ringkasan menunjukkan posisi portofolio, bukan penyebabnya. Daftar pinjaman beserta pembayaran (atau status pinjaman bulanan) menambahkan gagal bayar cicilan pertama, roll rate per pinjaman, dan kelompok nasabah yang menjadi sumber kerugian. Kit membaca ekspor umum dari perangkat lunak pinjaman; bagian 5 dokumentasi menyebutkan apa yang perlu diekspor.",
+ "ag_rec_watch_t": "Tambahkan setiap angkatan baru ke tabel setiap bulan",
+ "ag_rec_watch_b": "{metric} pada MOB{mob}: {n} angkatan terakhir {new}, {n} angkatan sebelumnya {old}. Perbarui tabel yang sama setiap bulan dan periksa angkatan yang melewati 1,25 kali rata-rata enam angkatan sebelumnya.",
+ "ag_rec_watch_b0": "Perbarui tabel yang sama setiap bulan dan periksa angkatan yang DPD30+ pada MOB3-nya melewati 1,25 kali rata-rata enam angkatan sebelumnya.",
+ "ag_rec_stock_t": "Tambahkan saldo akhir bulan per rentang hari keterlambatan",
+ "ag_rec_stock_b": "Tabel akhir bulan yang membagi saldo terbuka menurut hari keterlambatan (lancar, 1-30, 31-60, 61-90, 91-180, lebih dari 180) memberi rasio 30+ dan 90+ seluruh portofolio, perbandingan industri dan perkiraan C-M1. Sebagian besar perangkat lunak pinjaman dapat mengekspornya sebagai laporan umur piutang (aging).",
+ "ag_rec_flag_b": "Rasio 90+ Anda {own}, sudah {gap} poin di atas batas itu. Majukan penagihan pada saldo yang terlambat 1-30 dan 31-60 hari, lihat bulan pencairan mana yang menyumbang sebagian besar saldo terlambat (bagian 3), dan pantau rasionya setiap bulan sampai kembali di bawah batas. Data per pinjaman akan menunjukkan kelompok nasabah mana yang perlu diperketat.",
+ "ag_app": "Tabel ringkasan: rasio angkatan = saldo terlambat (atau rasio di tabel Anda) pada tiap bulan sejak pencairan dibagi nominal yang dicairkan pada bulan itu; rasio 30+ dan 90+ portofolio = saldo terlambat akhir bulan dibagi saldo terbuka; C-M1 diperkirakan dari total akhir bulan seperti dijelaskan di bagian 4.",
+})
+
+def build_aggregate(args, d, checks):
+    """Shorter report from summary tables (lenty_onboard.py wrote agg_vintage.csv and agg_stock.csv)."""
+    lang = args.lang
+    out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
+    (out / "tables" / lang).mkdir(parents=True, exist_ok=True)
+    H = checks["health"]
+    if not args.country and H.get("country_guess"):
+        args.country = H["country_guess"]
+    min_n, k = args.min_n, args.fpd_days
+    bms = json.loads((HERE / "benchmarks.json").read_text())
+    bm = bms.get(args.country) if args.country else None
+    lt = getattr(args, "lender_type", "unknown")
+    global KEEP_CLI
+    KEEP_CLI = bool(getattr(args, "selfserve", False))
+    cur = f" {args.currency}" if args.currency else ""
+    vin = pd.read_csv(d / "agg_vintage.csv", dtype={"vintage": str})
+    stock = pd.read_csv(d / "agg_stock.csv", dtype={"obs_month": str})
+    mapping = json.loads((d / "mapping_used.json").read_text()).get("aggregate", [])
+    issues = checks.get("issues", [])
+    has_n = len(vin) and vin["loans"].notna().any()
+    if has_n:
+        vin = vin[vin["loans"].isna() | (vin["loans"] >= min_n)].reset_index(drop=True)
+    vtr = vintage_trend(vin.assign(loans=vin["loans"].fillna(0))) if len(vin) else None
+    if vtr and not has_n:
+        vtr["sig"] = True
+    roll = pd.DataFrame({"obs_month": stock["obs_month"] if len(stock) else [], "C-M1": stock["cm1"] if len(stock) else [],
+                         "M1-M2": np.nan, "M2-M3": np.nan, "M3-M4": np.nan})
+    empty_f = pd.DataFrame(columns=["due_month", "loans_due", "fpd"])
+    st_ = stock.dropna(subset=["r90"]) if len(stock) else stock
+    files = charts(out, lang, vin if len(vin) else pd.DataFrame(columns=vin.columns), empty_f, empty_f, k, roll.iloc[0:0], st_, None, bm)
+    cm_ = stock.dropna(subset=["cm1"]).tail(12) if len(stock) else stock
+    if len(cm_):
+        import matplotlib.pyplot as plt
+        from matplotlib.ticker import FuncFormatter
+        fig, ax = plt.subplots(figsize=(8.5, 3.0))
+        ax.plot(cm_["obs_month"], cm_["cm1"], marker="o", color="#2a6f97")
+        ax.set_title(tr(lang, "ag_t_cm1"), fontsize=10); ax.set_ylabel("%"); ax.set_ylim(bottom=0)
+        ax.tick_params(axis="x", rotation=60, labelsize=7); ax.grid(alpha=.3)
+        if lang == "id":
+            ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _p: LOC(f"{v:g}")))
+        fig.tight_layout(); fig.savefig(out / "charts" / lang / "roll_rates.png", dpi=150); plt.close(fig)
+        files["ch_roll"] = f"charts/{lang}/roll_rates.png"
+    vin.to_csv(out / "tables" / lang / "vintage.csv", index=False)
+    stock.to_csv(out / "tables" / lang / "portfolio_stock.csv", index=False)
+    last = st_.iloc[-1] if len(st_) else None
+    cm = stock.dropna(subset=["cm1"]).tail(6) if len(stock) else stock
+    kinds = ("；" if lang == "zh" else "; ").join(tr(lang, "ag_k_" + x) for x in H.get("agg_kinds", []))
+
+    recs = []
+    if bm and last is not None and bm.get("flag_line") and lt in ("p2p", "unknown"):
+        gap_ = last["r90"] - bm["flag_line"]["value"]
+        line_ = bl(bm["flag_line"]["label"], lang)
+        if gap_ > 0:
+            recs.append((tr(lang, "rec_flag_above_t", line=line_), tr(lang, "ag_rec_flag_b", own=P(last["r90"]), gap=LOC(f"{gap_:.2f}"))))
+        elif gap_ > -1:
+            recs.append((tr(lang, "rec_flag_t", line=line_), tr(lang, "rec_flag_b", own=P(last["r90"]), gap=LOC(f"{-gap_:.2f}"))))
+    if not len(vin):
+        recs.append((tr(lang, "ag_rec_export_t"), tr(lang, "ag_rec_export_b")))
+    if len(vin):
+        recs.append((tr(lang, "ag_rec_watch_t"), tr(lang, "ag_rec_watch_b", metric=vtr["metric"], mob=vtr["mob"], n=vtr["n"], new=P(vtr["new"]), old=P(vtr["old"]))
+                     if vtr else tr(lang, "ag_rec_watch_b0")))
+        recs.append((tr(lang, "ag_rec_export_t"), tr(lang, "ag_rec_export_b")))
+    if last is None:
+        recs.append((tr(lang, "ag_rec_stock_t"), tr(lang, "ag_rec_stock_b")))
+
+    L = []
+    w = L.append
+    date = args.date or pd.Timestamp.today().strftime("%Y-%m-%d")
+    w(f"# {tr(lang, 'title')}"); w("")
+    w(f"**{tr(lang, 'cover_for', client=args.client)}**"); w("")
+    w(f"*{tr(lang, 'cover_by', date=date)}*"); w("")
+    vins = ""
+    if len(vin):
+        nv = vin["vintage"].nunique()
+        vins = tr(lang, "ag_vins_amt", n=nv, first=vin["vintage"].min(), last=vin["vintage"].max(), amount=money(H["origination_amount"]), cur=cur) \
+            if H.get("origination_amount") else tr(lang, "ag_vins", n=nv, first=vin["vintage"].min(), last=vin["vintage"].max())
+    w(tr(lang, "ag_cover", kinds=kinds, vins=vins, obs=(H.get("as_of") or "")[:7])); w("")
+    w(f"## {tr(lang, 'h_exec')}"); w("")
+    headline = []
+    if bm and last is not None:
+        own, ref = last["r90"], bm["headline"]["value"]
+        key = "hl_bm_near" if abs(own - ref) / ref < 0.15 else ("hl_bm_above" if own > ref else "hl_bm_below")
+        h = tr(lang, key, own=P(own), bm=P(ref), bmlabel=bl(bm["headline"]["label"], lang))
+        if "bank" in bm["headline"]["label"]["en"].lower() and lt != "bank":
+            h += tr(lang, "hl_bank_ref")
+        headline.append(h)
+    if vtr:
+        key = "hl_trend_worse" if vtr["rel"] > 0.1 else ("hl_trend_better" if vtr["rel"] < -0.1 else "hl_trend_flat")
+        if key != "hl_trend_flat" and not vtr.get("sig", True):
+            key = "hl_trend_small"
+        headline.append(tr(lang, key, metric=vtr["metric"], mob=vtr["mob"], new=P(vtr["new"]), old=P(vtr["old"]), loans=N(vtr.get("loans", 0))))
+    if last is not None:
+        headline.append(tr(lang, "ag_hl_stock", month=last["obs_month"], r30=P(last["r30"]), r90=P(last["r90"])) if pd.notna(last["r30"])
+                        else tr(lang, "ag_hl_stock90", month=last["obs_month"], r90=P(last["r90"])))
+    if len(cm):
+        headline.append(tr(lang, "ag_hl_cm1", cm1=P(cm["cm1"].mean()), nm=len(cm)))
+    headline.append(tr(lang, "ag_hl_limits"))
+    w(f"**{headline[0]}**"); w("")
+    w(f"### {tr(lang, 'exec_findings')}"); w("")
+    for i, f_ in enumerate(headline[1:], 1):
+        w(f"{i}. {f_}")
+    w("")
+    w(f"### {tr(lang, 'exec_actions')}"); w("")
+    for i, (t, _) in enumerate(recs, 1):
+        w(f"{i}. {t}")
+    w("")
+    page1 = "\n".join(headline + [t for t, _ in recs])
+    gl = [g for g, pat in (("gl_r90", r"90\+ ratio|90\+ 比例|[Rr]asio 90\+|TWP90"), ("gl_vin", r"[Vv]intage|批次|angkatan"), ("gl_mob", r"MOB"),
+                           ("gl_dpd", r"DPD\d+\+"), ("gl_roll", r"roll rate|迁徙率|Roll rate|C-M1")) if re.search(pat, page1)]
+    if gl:
+        sep = "；" if lang == "zh" else "; "
+        m_ = re.search(r"MOB(\d+)", page1)
+        kw_ = {"gl_mob": dict(m=m_.group(1) if m_ else 6), "gl_r90": dict(twp=tr(lang, "gl_twp") if "TWP90" in page1 else "")}
+        w(f"*{tr(lang, 'gl_head')}{'：' if lang == 'zh' else ': '}" + sep.join(tr(lang, g_, **kw_.get(g_, {})) for g_ in gl) + ("。" if lang == "zh" else ".") + "*")
+        w("")
+    w("<!-- pagebreak -->")
+    # 2. data
+    w(f"## {tr(lang, 'h_dq')}"); w("")
+    w(tr(lang, "ag_dq_intro", kinds=kinds)); w("")
+    w(md_table([tr(lang, "ag_dq_t_file"), tr(lang, "ag_dq_t_col"), tr(lang, "ag_dq_t_read")], [[m["file"], m["column"], m["read_as"]] for m in mapping]))
+    w("")
+    rows = [[tr(lang, "dq_asof"), H.get("as_of") or "–"]]
+    if H.get("loans_used"):
+        rows.append([tr(lang, "dq_loans"), N(H["loans_used"])])
+    if H.get("origination_amount"):
+        rows.append([tr(lang, "dq_amount"), money(H["origination_amount"]) + cur])
+    if len(vin):
+        rows.append([tr(lang, "dq_period"), f"{vin['vintage'].min()} – {vin['vintage'].max()}"])
+    w(md_table([tr(lang, "dq_t_item"), tr(lang, "dq_t_val")], rows)); w("")
+    for lv, key in (("confirm", "dq_confirm"), ("fyi", "dq_fyi")):
+        pts = [i["text"] for i in issues if i["level"] == lv]
+        if pts:
+            w(f"**{tr(lang, key)}**"); w("")
+            for p_ in pts:
+                w("- " + p_)
+            w("")
+    w("<!-- pagebreak -->")
+    # 3. vintages
+    w(f"## {tr(lang, 'h_aq')}"); w("")
+    if len(vin):
+        w(tr(lang, "aq_intro")); w("")
+        if not has_n:
+            w(tr(lang, "ag_aq_noloans")); w("")
+        mobs = [m for m in (3, 6, 9, 12) if (vin["months_on_book"] == m).any()]
+        piv30 = vin.pivot(index="vintage", columns="months_on_book", values="dpd30p")
+        piv90 = vin.pivot(index="vintage", columns="months_on_book", values="dpd90p")
+        base = vin.groupby("vintage")[["loans", "orig"]].max()
+        u = unit_for(base["orig"].dropna().values) if base["orig"].notna().any() else None
+        rows = []
+        for v in sorted(base.index):
+            r = [v] + ([N(base.loc[v, "loans"]) if pd.notna(base.loc[v, "loans"]) else "–"] if has_n else []) + \
+                ([amt_u(base.loc[v, "orig"], u) if pd.notna(base.loc[v, "orig"]) else "–"] if u else [])
+            r += [P(piv30.loc[v, m]) if m in piv30.columns and pd.notna(piv30.loc[v, m]) else "" for m in mobs]
+            r += [P(piv90.loc[v, m]) if m in piv90.columns and pd.notna(piv90.loc[v, m]) else "" for m in mobs if m >= 6]
+            rows.append(r)
+        hdr = [tr(lang, "aq_t_vin")] + ([tr(lang, "aq_t_loans")] if has_n else []) + ([tr(lang, "aq_t_amt")] if u else []) + \
+              [f"DPD30+ MOB{m}" for m in mobs] + [f"DPD90+ MOB{m}" for m in mobs if m >= 6]
+        w(md_table(hdr, rows)); w("")
+        if vtr:
+            w(tr(lang, "aq_trend_note", n=vtr["n"], mob=vtr["mob"], metric=vtr["metric"], new=P(vtr["new"]), old=P(vtr["old"]))); w("")
+        if "ch_vin" in files:
+            w(f"![vintage]({files['ch_vin']})"); w("")
+    else:
+        w(tr(lang, "ag_aq_none")); w("")
+    w("<!-- pagebreak -->")
+    # 4. early warning
+    w(f"## {tr(lang, 'h_ew')}"); w("")
+    w(tr(lang, "ag_ew_fpd")); w("")
+    if len(cm):
+        w(tr(lang, "ag_ew_cm1")); w("")
+    else:
+        w(tr(lang, "ag_ew_nocm1")); w("")
+    if len(st_):
+        s12 = stock.tail(12)
+        u = unit_for(s12["bal"].values)
+        w(md_table([tr(lang, "ew_t_cal"), tr(lang, "ag_t_bal"), tr(lang, "ag_t_c30"), tr(lang, "ag_t_c90")] + ([tr(lang, "ag_t_cm1")] if len(cm) else []),
+                   [[r["obs_month"], amt_u(r["bal"], u), P(r["r30"]), P(r["r90"])] + ([P(r["cm1"])] if len(cm) else []) for _, r in s12.iterrows()]))
+        w("")
+    if "ch_roll" in files:
+        w(f"![roll]({files['ch_roll']})"); w("")
+    w("<!-- pagebreak -->")
+    # 5. segments
+    w(f"## {tr(lang, 'h_seg')}"); w("")
+    w(tr(lang, "ag_seg")); w("")
+    # 6. benchmark
+    if bm:
+        w(f"## {tr(lang, 'h_bm', country=bl(bm['country'], lang))}"); w("")
+        w(tr(lang, "bm_intro", source=bl(bm["source"], lang), note=bl(bm["metric_note"], lang))); w("")
+        rows = []
+        if last is not None:
+            rows.append([f"**{tr(lang, 'bm_own', month=last['obs_month'])}**", f"**{P(last['r90'])}**"])
+            if pd.notna(last["r30"]):
+                rows.append([tr(lang, "bm_own30", month=last["obs_month"]), P(last["r30"])])
+        rows.append([bl(bm["headline"]["label"], lang), P(bm["headline"]["value"])])
+        if bm.get("flag_line"):
+            fl = bl(bm["flag_line"]["label"], lang)
+            rows.append([fl[:1].upper() + fl[1:] if lang == "id" else fl, P(bm["flag_line"]["value"], 1)])
+        for rf in bm.get("refs", []):
+            rows.append([bl(rf["label"], lang), P(rf["value"])])
+        w(md_table([tr(lang, "bm_t_metric"), tr(lang, "bm_t_val")], rows)); w("")
+        if last is None:
+            w(tr(lang, "ag_bm_nostock")); w("")
+        elif bm.get("flag_line") and lt in ("p2p", "unknown"):
+            gap = last["r90"] - bm["flag_line"]["value"]
+            w(tr(lang, "bm_gap_flag", gap=LOC(f"{abs(gap):.2f}"), dir=tr(lang, "above" if gap > 0 else "below"), line=bl(bm["flag_line"]["label"], lang))); w("")
+        if last is not None and (pd.Period(bm["as_of"], "M") - pd.Period(last["obs_month"], "M")).n > 6:
+            w(tr(lang, "bm_date_warn", own=last["obs_month"], bm=bm["as_of"])); w("")
+        if "ch_bm" in files:
+            w(f"![{tr(lang, 'ch_bm')}]({files['ch_bm']})"); w("")
+        w("<!-- pagebreak -->")
+    # 7. recommendations
+    w(f"## {tr(lang, 'h_rec')}"); w("")
+    for i, (t, body) in enumerate(recs, 1):
+        w(f"**{i}. {t}**"); w(""); w(body); w("")
+    if getattr(args, "selfserve", False):
+        w(f"## {tr(lang, 'h_next_ss')}"); w("")
+        for key in ("ss_intro", "ss_how", "ss_cta"):
+            w(tr(lang, key)); w("")
+    else:
+        w(f"## {tr(lang, 'h_next')}"); w("")
+        w(tr(lang, "next_intro")); w("")
+        for key in ("next_m1", "next_m2", "next_m3"):
+            w("- " + tr(lang, key))
+        w("")
+        w(tr(lang, "next_how")); w("")
+        if not args.no_price:
+            w(f"**{tr(lang, 'next_price')}**"); w("")
+        w(tr(lang, "next_cta")); w("")
+    w("<!-- pagebreak -->")
+    w(f"## {tr(lang, 'h_app')}"); w("")
+    w("- " + tr(lang, "ag_app"))
+    for i_ in (0, 1, 2, 5) + ((8,) if has_n else ()):   # vintage, MOB, 90+ ratio, roll rates, privacy (not write-off, FPD, partial pay, margin)
+        w("- " + S[lang]["app_items"][i_].format(k=k, n=min_n, wo=args.writeoff_dpd))
+    w("")
+    md = "\n".join(L)
+    stem = f"diagnostic-report-{lang}"
+    (out / f"{stem}.md").write_text(md)
+    A = ["# 分析师核对清单（内部，不发给客户）", "",
+         f"报告：{stem}.md / .pdf。生成于 {pd.Timestamp.now():%Y-%m-%d %H:%M}，客户：{args.client}，国家：{args.country or '无'}。", "",
+         "## 发出前必须看", "",
+         "- 这是汇总表路径（没有逐笔数据）：报告只有批次比例、全盘月末比例和粗算的 C-M1；先看第 2 节「怎么读的」每一列对不对，档位天数尤其要和客户确认。",
+         "- 汇总表是客户自己算的，口径（逾期余额含不含核销、放款金额是本金还是到手金额）要在解读会上问清楚。",
+         "- 下一步主推逐笔数据导出（文档第 5 节）。",
+         "- 不写客户名以外的任何出借方名称；样例跑出的报告对外一律叫「样例数据」。"]
+    if lang == "id":
+        A.append("- 这是印尼语版：文字由 Claude 起草，没有经过印尼语母语者审校。")
+    (out / f"analyst-notes-{lang}.md").write_text("\n".join(A) + "\n")
+    if not args.no_pdf:
+        import lenty_md2pdf as md2pdf
+        md2pdf.render(out / f"{stem}.md", out / f"{stem}.pdf", lang=lang,
+                      title=tr(lang, "title"), footer=f"Lenty AI · {args.client} · " + {"en": "Confidential", "zh": "保密", "id": "Rahasia"}[lang])
+    return out / f"{stem}.md"
+
 def build(args):
     global LANG, CUR
     lang = LANG = args.lang
@@ -1004,6 +1360,9 @@ def build(args):
     d = Path(args.onboard_dir)
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     (out / "tables" / lang).mkdir(parents=True, exist_ok=True)
+    checks0 = json.loads((d / "checks.json").read_text())
+    if checks0.get("health", {}).get("data_level") == "aggregate":   # summary tables only: a shorter report
+        return build_aggregate(args, d, checks0)
     lo, rp, pf, checks, mapping = load(d)
     H = checks["health"]
     if not args.country and H.get("country_guess"):
@@ -1035,6 +1394,19 @@ def build(args):
     fpd3 = fpd_table(rp, lo, as_of, 3, min_n)
     fpdk = fpd_table(rp, lo, as_of, args.fpd_days, min_n)
     roll, roll_all = roll_table(pf, min_n)
+    # a small book: no single month reaches min_n, but all months together may (said as such, never as a monthly figure)
+    small_fpd = small_cm1 = None
+    if not len(fpdk):
+        try:
+            fa = fpd_table(rp, lo, as_of, args.fpd_days, 0)
+            if fa["loans_due"].sum() >= min_n:
+                small_fpd = dict(fpd=float((fa["fpd"] * fa["loans_due"]).sum() / fa["loans_due"].sum()), n=int(fa["loans_due"].sum()))
+        except Exception:
+            small_fpd = None
+    if len(roll_all) and roll.dropna(how="all", subset=["C-M1", "M1-M2", "M2-M3", "M3-M4"]).empty:
+        months_ = sorted(roll_all["obs_month"].unique())[-6:]
+        c_ = pooled_roll(roll_all, months_, min_n)["C-M1"]
+        small_cm1 = float(c_) if np.isfinite(c_) else None
     seg = segments(pf, lo, lang, min_n, args.ftp, level, has_int)
     files = charts(out, lang, vin, fpd3, fpdk, args.fpd_days, roll, stock, seg, bm, level)
     k = args.fpd_days
@@ -1221,6 +1593,10 @@ def build(args):
                             cm1=P(avg_roll["C-M1"]), m12=P(avg_roll["M1-M2"], 1)))
     if not finds:
         finds.append(tr(lang, "hl_too_small", loans=N(H["loans_used"]), n=min_n))
+        if last is not None and pd.notna(last.get("r30")):
+            more = (tr(lang, "ew_fpd_pooled", fpd=P(small_fpd["fpd"]), n=N(small_fpd["n"]), k=args.fpd_days) if small_fpd else "") + \
+                   (tr(lang, "ew_roll_pooled", cm1=P(small_cm1)) if small_cm1 is not None else "")
+            finds.append(tr(lang, "hl_small_book", r30=P(last["r30"]), r90=P(last["r90"]), more=more))
     for i, f_ in enumerate(finds, 1):
         w(f"{i}. {f_}")
     w("")
@@ -1338,7 +1714,8 @@ def build(args):
     w("")
     if not len(fpd3) and not len(fpdk):
         has_inst = len(rp) > 0 and rp["due_date"].notna().any() and rp["payment_date"].notna().any()
-        w(tr(lang, "ew_fpd_small", n=min_n) if has_inst else tr(lang, "ew_no_fpd"))
+        w(tr(lang, "ew_fpd_small", n=min_n) + (tr(lang, "ew_fpd_pooled", fpd=P(small_fpd["fpd"]), n=N(small_fpd["n"]), k=args.fpd_days)
+                                                if small_fpd else "") if has_inst else tr(lang, "ew_no_fpd"))
         w("")
     else:
         w(tr(lang, "ew_fpd_intro", k=k))
@@ -1353,7 +1730,9 @@ def build(args):
         w(f"![{tr(lang, 'ch_fpd')}]({files['ch_fpd']})")
         w("")
     rt = roll.dropna(how="all", subset=["C-M1", "M1-M2", "M2-M3", "M3-M4"])
-    w(tr(lang, "ew_roll_intro") if len(rt) else tr(lang, "ew_no_roll"))
+    w(tr(lang, "ew_roll_intro") if len(rt) else
+      (tr(lang, "ew_roll_small", n=min_n) + (tr(lang, "ew_roll_pooled", cm1=P(small_cm1)) if small_cm1 is not None else ""))
+      if len(roll_all) and roll_all["n"].sum() > 0 else tr(lang, "ew_no_roll"))
     w("")
     rt = roll.dropna(how="all", subset=["C-M1", "M1-M2", "M2-M3", "M3-M4"]).tail(6)
     rows = [[r["obs_month"]] + [P(r[c]) if pd.notna(r[c]) else "" for c in ("C-M1", "M1-M2", "M2-M3", "M3-M4")] for _, r in rt.iterrows()]
