@@ -191,6 +191,8 @@ M.update({
  "context_map": ("{file} 是收款记录（有付款日期、没有应还日期），所以这些列按「实收」读：{pairs}。", "{file} is a payment record (payment dates, no due dates), so these columns were read as amounts paid: {pairs}."),
  "journal_read": ("{file} 是会计软件的记账凭证（每笔一行一个科目，借方、贷方）：借记现金或银行（{cash}）、贷记贷款科目（{acc}）的 {n} 笔按收款读，金额取收到的现金，本金和利息分在几行的合成一笔。全部 {tx} 笔凭证里，放款 {rel} 笔、核销 {wo} 笔、作废或金额为 0 的 {zero} 笔、其他（费用等）{other} 笔没有用。请确认这些就是收款的科目。",
                    "{file} is an accounting journal (one line per account, debit and credit): the {n} entries that debit cash or a bank ({cash}) and credit a loan account ({acc}) were read as payments, using the cash received; principal and interest on separate lines count as one payment. Of the {tx} entries, {rel} loan releases, {wo} write-offs, {zero} voided or zero entries and {other} others (expenses and the like) were not used. Please confirm these are the accounts your collections go to."),
+ "custlist_read": ("{file} 是会计软件按客户列的交易清单：「{col}」写着收款的 {n} 行按还款读（取金额），其余 {other} 行（{kinds}）不用。请确认这些就是收到的还款。",
+                   "{file} is an accounting package's transaction list by customer: the {n} rows whose '{col}' says payment were read as repayments (their amount), and the other {other} rows ({kinds}) were not used. Please confirm these are the repayments received."),
  "journal_cash_only": ("{file} 只有现金和银行科目（{acc}）的明细，没有贷款科目：{n} 笔借方（收到的钱）里，摘要认得出贷款编号的才按还款读，其余（例如储蓄、其他收入）不算；贷方（付出去的钱）不用。请确认摘要里写了贷款编号的就是还款。",
                        "{file} holds only cash and bank accounts ({acc}), no loan account: of its {n} debits (money received), only those whose description holds a loan number were read as payments; the rest (savings deposits, other income) and the credits (money paid out) were not used. Please confirm that an amount with a loan number in its description is a repayment."),
  "journal_loan_only": ("{file} 只有贷款科目（{acc}）一个科目的明细：它的 {n} 笔贷方按还款本金读（这个科目里没有利息），借方按放款。核销如果也记在这个科目的贷方，会被当成还款；请确认没有，或者把现金和银行科目一起导出。",
@@ -499,6 +501,7 @@ M_ID.update({
  "rekening_id": "Di {file}, '{col}' dibaca sebagai nomor rekening pinjaman (sebutan umum di koperasi) dan dipakai sebagai ID pinjaman, tidak dibuang sebagai data pribadi. Jika sebenarnya itu rekening bank peminjam, beri tahu kami.",
  "context_map": "{file} adalah catatan pembayaran (ada tanggal bayar, tanpa tanggal jatuh tempo), jadi kolom berikut dibaca sebagai nominal yang dibayar: {pairs}.",
  "journal_read": "{file} adalah jurnal akuntansi (satu baris per akun, debit dan kredit): {n} transaksi yang mendebit kas atau bank ({cash}) dan mengkredit akun pinjaman ({acc}) dibaca sebagai pembayaran, memakai kas yang diterima; pokok dan bunga di baris terpisah dihitung satu pembayaran. Dari {tx} transaksi, {rel} pencairan pinjaman, {wo} hapus buku, {zero} yang dibatalkan atau bernilai nol dan {other} lainnya (biaya dan sejenisnya) tidak dipakai. Mohon konfirmasi bahwa ini akun tempat penerimaan angsuran dicatat.",
+ "custlist_read": "{file} adalah daftar transaksi per pelanggan dari software akuntansi: {n} baris yang '{col}'-nya pembayaran dibaca sebagai angsuran (jumlahnya), dan {other} baris lain ({kinds}) tidak dipakai. Mohon konfirmasi bahwa ini angsuran yang diterima.",
  "journal_cash_only": "{file} hanya berisi akun kas dan bank ({acc}), tanpa akun pinjaman: dari {n} debit (uang masuk), hanya yang deskripsinya memuat nomor pinjaman dibaca sebagai pembayaran; sisanya (simpanan, pendapatan lain) dan kredit (uang keluar) tidak dipakai. Mohon konfirmasi bahwa jumlah yang deskripsinya memuat nomor pinjaman adalah angsuran.",
  "journal_loan_only": "{file} hanya berisi akun pinjaman ({acc}): {n} kreditnya dibaca sebagai pokok yang dibayar (bunga tidak ada di akun ini) dan debitnya sebagai pencairan. Hapus buku yang dikredit ke akun ini akan terbaca sebagai pembayaran: mohon pastikan tidak ada, atau ekspor juga akun kas dan bank.",
  "journal_fee": "{file}: dalam satu pembayaran, jumlah yang dikredit ke {acc} dibaca sebagai denda keterlambatan (kolom 'Late Fee').",
@@ -1459,6 +1462,7 @@ JR_CR = re.compile(r"^(credit|kredit|cr|credit_amount|jumlah_kredit|贷方|贷�
 JR_DATE = re.compile(r"(^|_)(date|tanggal|tgl|tarikh|petsa)($|_)|日期")
 JR_NUM = re.compile(r"^(num|no|number|doc_no|document_no|voucher|voucher_no|no_bukti|nomor|no_transaksi|nomor_transaksi|no_voucher|"
                      r"bil|no_rujukan|transaction_no|entry_no|journal_no|凭证号|凭证编号|凭证字号)$")
+JR_BAL = re.compile(r"(^|_)(saldo|balance|running_balance)($|_)|余额")
 JR_CODE = re.compile(r"^(account|akun|akaun|gl)_?(code|no|number|kode|kod)$|^(kode|kod|no)_(akun|akaun|perkiraan)$|科目编码|科目代码")
 JR_FEE = re.compile(r"late|penalt|denda|lewat|caj|charge|fee|multa|罚息|滞纳")
 JR_NAME = re.compile(r"^(name|customer|contact|kontak|pelanggan|nama|payee|pelanggan_name|客户|往来单位)$")
@@ -1564,6 +1568,39 @@ def journal_receipts(df):
     memo = " + ".join(map(str, texts)) or "Memo"
     cnt["src"] = {"Payment Date": dt, "Amount Paid": dr, "Principal Paid": cr, f"{memo} (loan no.)": memo,
                   "Late Fee": f'{cr} ({", ".join(cnt["fee_acc"])})'}
+    return out, cnt
+
+CT_TYPE = re.compile(r"^(transaction_type|txn_type|type|tipe|tipe_transaksi|jenis|jenis_transaksi|transaksi|jenis_dokumen|doc_type|交易类型|类型|单据类型)$")
+CT_AMT = re.compile(r"^(amount|jumlah|nilai|amaun|total|金额|发生额)(_[a-z]{2,3})?$")
+CT_PAY = re.compile(r"(?i)^(payment|receive payment|customer payment|receipt|sales receipt|official receipt|pembayaran|penerimaan|bayaran|terimaan|resit|收款|回款|还款)")
+
+
+def customer_receipts(df):
+    """An accounting package's transaction list by customer ("Transaction List by Customer", "Customer Payments"): a type
+    column (Invoice, Payment, ...) and one amount, no debit and credit. Returns (the payment rows: date, text, amount;
+    counts) or None."""
+    cols = list(df.columns)
+    pick = lambda rx: next((c for c in cols if rx.search(norm(c)) or rx.search(str(c).strip().lower())), None)
+    if pick(JR_DR) or pick(JR_CR):
+        return None
+    ty, am, dt = pick(CT_TYPE), pick(CT_AMT), pick(JR_DATE)
+    if not (ty and am and dt) or len({ty, am, dt}) < 3:
+        return None
+    t = df[ty].fillna("").astype(str).str.strip()
+    filled = t != ""
+    pay = t.str.match(CT_PAY) & filled
+    if pay.sum() < 10 or (filled & ~pay).sum() < 1:   # needs other types beside payments; a plain collections log is read as it is
+        return None
+    texts = [c for c in cols if c not in (ty, am, dt) and not JR_CODE.search(norm(c)) and not JR_BAL.search(norm(c))
+             and not re.search(r"^(posting|posted|cleared|account|akun|akaun|科目)$", norm(c)) and (df.loc[pay, c].fillna("").astype(str).str.strip() != "").any()]
+    memo = " + ".join(map(str, texts)) or "Memo"
+    amt = parse_numbers(df.loc[pay, am])[0]
+    out = pd.DataFrame({"Payment Date": df.loc[pay, dt].fillna("").astype(str).values,
+                        memo: [" | ".join(v for v in r if v) for r in zip(*[df.loc[pay, c].fillna("").astype(str).str.strip() for c in texts])] if texts else "",
+                        "Amount Paid": amt.abs().map(lambda x: "" if pd.isna(x) else f"{x:.2f}").values})
+    kinds = t[filled & ~pay].value_counts()
+    cnt = {"n": int(pay.sum()), "other": int((filled & ~pay).sum()), "kinds": [str(k) for k in kinds.index[:4]], "type": ty,
+           "src": {"Payment Date": dt, "Amount Paid": am, f"{memo} (loan no.)": memo}}
     return out, cnt
 
 COUNTRY_SIGNS = {   # currency marks count 3, words seen in column headers count 1
@@ -2962,6 +2999,12 @@ def main(argv=None):
                 v_ = t["df"][c_].fillna("").astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
                 if len(v_) and v_.isin(["0", "1", "2", "3", ""]).all():
                     t["df"][c_] = v_.map({"0": "days", "1": "weeks", "2": "months", "3": "years", "": ""})
+        c_ = customer_receipts(t["df"])
+        if c_ is not None:
+            t["df"], cc_ = c_
+            t["journal"] = cc_
+            add("confirm", "custlist_read", file=t["name"], n=f'{cc_["n"]:,}', col=cc_["type"], other=f'{cc_["other"]:,}', kinds=jn(cc_["kinds"]))
+            continue
         j_ = journal_receipts(t["df"])
         if j_ is not None:
             t["df"], jc_ = j_
