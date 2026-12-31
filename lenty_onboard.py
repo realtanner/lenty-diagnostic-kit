@@ -133,8 +133,10 @@ M.update({
                  "{file} is missing the required field '{field}' ({en}). {near}Add the column, or tell us which column it is."),
  "near": ("最像的列是 {cols}，但我们不敢确定。", "The closest columns are {cols}, but we are not sure. "),
  "unreadable": ("文件 {file} 读不出来（{err}）。请另存为 xlsx 或 csv 再发一次。", "Could not read {file} ({err}). Please save it as xlsx or csv and send it again."),
- "hdr_scale": ("「{col}」的列名说金额以千/百万为单位，已全部乘以 {n}。如果不对，用 --amount-scale 1 重跑。",
-               "The column name '{col}' says amounts are in thousands or millions, so they were multiplied by {n}. If that is wrong, rerun with --amount-scale 1."),
+ "hdr_scale_n": ("这些列的列名写了金额单位（千、万或百万），已经换算：{cols}。如果不对，用 --amount-scale 1 重跑。",
+                 "These column names give the amount unit (thousands, ten-thousands or millions), so the amounts were converted: {cols}. If that is wrong, rerun with --amount-scale 1."),
+ "hdr_scale": ("「{col}」的列名说金额以千、万或百万为单位，已全部乘以 {n}。如果不对，用 --amount-scale 1 重跑。",
+               "The column name '{col}' says amounts are in thousands, ten-thousands or millions, so they were multiplied by {n}. If that is wrong, rerun with --amount-scale 1."),
  "sci_ids": ("{file} 里 {pct} 的贷款编号是 1.23E+11 这样的科学计数法：Excel 把长编号当成数字改掉了，和其他文件就对不上。请把编号列设成文本再导出（或直接用系统导出的 CSV，不要先用 Excel 打开再保存）。",
              "{pct} of the loan IDs in {file} look like 1.23E+11: Excel turned long IDs into numbers, so they no longer match the other files. Please export the ID column as text (or use the system's CSV directly, without opening and saving it in Excel)."),
  "ids_aligned": ("{file} 里的贷款编号写法和放款表不同（{how}，例如 {ex}），按去掉这些差别后的编号对上了 {n} 笔。请确认是同一套编号。",
@@ -370,7 +372,8 @@ M_ID = {
  "small_cells": "Sel dengan kurang dari 30 pinjaman tidak ditampilkan.",
  "near": "Kolom yang paling mirip adalah {cols}, tetapi kami belum yakin. ",
  "unreadable": "{file} tidak bisa dibaca ({err}). Mohon simpan sebagai xlsx atau csv lalu kirim lagi.",
- "hdr_scale": "Nama kolom '{col}' menyebut nominal dalam ribuan atau jutaan, jadi semua nilainya dikalikan {n}. Jika keliru, jalankan ulang dengan --amount-scale 1.",
+ "hdr_scale_n": "Nama kolom berikut menyebut satuan nominal (ribuan, puluh ribuan atau jutaan), jadi nominalnya dikonversi: {cols}. Jika keliru, jalankan ulang dengan --amount-scale 1.",
+ "hdr_scale": "Nama kolom '{col}' menyebut nominal dalam ribuan, puluh ribuan atau jutaan, jadi semua nilainya dikalikan {n}. Jika keliru, jalankan ulang dengan --amount-scale 1.",
  "sci_ids": "{pct} ID pinjaman di {file} berbentuk seperti 1.23E+11: Excel mengubah ID panjang menjadi angka, sehingga tidak lagi cocok dengan file lain. Mohon ekspor kolom ID sebagai teks (atau pakai CSV langsung dari sistem, tanpa dibuka dan disimpan ulang di Excel).",
  "ids_aligned": "ID pinjaman di data {file} ditulis berbeda dari daftar pinjaman ({how}, misalnya {ex}); {n} pinjaman dicocokkan setelah perbedaan itu diabaikan. Mohon konfirmasi bahwa ID-nya sama.",
  "wide_tracker": "{file} memiliki satu blok kolom per cicilan ({cols}, sampai {n} cicilan); diubah menjadi satu baris per cicilan sebelum dibaca.",
@@ -751,8 +754,31 @@ ZH_RE = re.compile("|".join(re.escape(k) for k, _ in sorted(ZH, key=lambda x: -l
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
 
+# a unit or currency in brackets at the end of a column name ("principal (Rp juta)", "放款金额（万元）", "Amount (RM'000)",
+# "Balance in thousands") says how to read the numbers, not what the column is: left out when matching names
+# (the numbers are scaled by hdr_scale); shared with src/selfserve.ts
+UNIT_PAREN_RE = re.compile(r"(?i)\s*[(\uff08\[]\s*(?:in\s+)?(?:rp\.?|idr|php|₱|rm|myr|usd|\$|人民币)?\s*(?:'?000s?|juta|jt|ribu|rb|thousands?|millions?|k|mn|m|libo|milyon|万|萬|千|百万|百萬|亿|億)?\s*(?:元|rupiah|ringgit|pesos?)?\s*[)\uff09\]]\s*$|\s+in\s+(?:thousands?|millions?)$")
+
+def LOCN(f):
+    return f"{f:,.0f}".replace(",", ".")
+
+def hdr_scale(h):
+    """How much the numbers of a column must be multiplied by, from a unit in its name (1 if none)."""
+    h = str(h)
+    if re.search(r"亿|億", h):
+        return 1e8
+    if re.search(r"百万|百萬", h) or HDR_MILLION.search(h):
+        return 1e6
+    if re.search(r"万元|萬元|[(\uff08]\s*[万萬]\s*[)\uff09]", h):
+        return 1e4
+    if re.search(r"千元|[(\uff08]\s*千\s*[)\uff09]", h) or HDR_THOUSAND.search(h):
+        return 1e3
+    return 1
+
 def norm(s):
     s = str(s).strip()
+    s0 = UNIT_PAREN_RE.sub("", s)
+    s = s0 if s0.strip() else s
     if re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)+", s):      # an API field path: "disbursementDetails.disbursementDate"
         s = s.rsplit(".", 1)[1]                                   # is read by its last part
     s = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", s)                    # camelCase API names: loanAmount -> loan_amount
@@ -1317,8 +1343,8 @@ def aging_wide(df, mp):
     bal = pd.Series([vals.at[i, c] if c else np.nan for i, c in first.items()], index=df.index)
     return bands, first.astype(str), bal
 
-HDR_THOUSAND = re.compile(r"(?i)(\(|\s|^)(rp|idr|php|p|rm|myr|usd)?\s*'?000s?\b|\bribu(an)?\b|\bthousands?\b|\(\s*rb\s*\)|\bin\s*k\b|\(\s*k\s*\)")
-HDR_MILLION = re.compile(r"(?i)\bjuta(an)?\b|\(\s*jt\s*\)|\bmillions?\b|\(\s*mn\s*\)|\bin\s*m\b|\(\s*m\s*\)")
+HDR_THOUSAND = re.compile(r"(?i)(\(|\s|^)(rp|idr|php|p|rm|myr|usd)?\s*'?000s?\b|\bribu(an)?\b|\bthousands?\b|\(\s*rb\s*\)|\bin\s*k\b|\(\s*k\s*\)|\blibo\b")
+HDR_MILLION = re.compile(r"(?i)\bjuta(an)?\b|\(\s*jt\s*\)|\bmillions?\b|\(\s*mn\s*\)|\bin\s*m\b|\(\s*m\s*\)|\bmilyon\b")
 
 # columns naming people (field officers, collectors, sales staff) are not used as segments: their values are names
 STAFF_HDR = re.compile(r"(^|_)(petugas|officer|collector|kolektor|penagih|agent|ao|cmo|staff|pegawai|karyawan|marketing|sales|surveyor|"
@@ -2497,9 +2523,14 @@ def over_threshold(bands, thr):
         return None
     return above
 
-def agg_num(series, country=None):
+AGG_SCALED = []   # (column, factor) of summary-table amounts whose column name gives a unit
+
+def agg_num(series, country=None, scale=True):
     v, _bad, _st, _i = parse_numbers(series, "amount", country)
-    return v
+    f = hdr_scale(series.name) if scale else 1
+    if f != 1 and (series.name, f) not in AGG_SCALED:
+        AGG_SCALED.append((series.name, f))
+    return v * f
 
 def agg_rate(series):
     raw = series.fillna("").astype(str).str.strip()
@@ -2623,6 +2654,7 @@ def band_label(b, L):
     return {"zh": f"逾期 {lo_}–{hi_} 天", "en": f"{lo_}–{hi_} days late", "id": f"terlambat {lo_}–{hi_} hari"}[L]
 
 def run_aggregate(a, out, L, tables, aggs, issues, add, notes):
+    AGG_SCALED.clear()
     zh = L == "zh"
     lab = lambda zh_, en_, id_: {"zh": zh_, "en": en_, "id": id_}[L]
     vin_parts, stock_parts, maprows = [], [], []
@@ -2635,7 +2667,7 @@ def run_aggregate(a, out, L, tables, aggs, issues, add, notes):
             if len(b) == 2 and re.search(r"(?<!\d)0\s*(?:-|–|~|至|到|to)\s*30", str(c)):
                 add("confirm", "agg_0_30", file=nm, col=c)
         orig = agg_num(df[g["roles"]["orig"]], a.country) if "orig" in g["roles"] else None
-        loans = agg_num(df[g["roles"]["loans"]]) if "loans" in g["roles"] else None
+        loans = agg_num(df[g["roles"]["loans"]], scale=False) if "loans" in g["roles"] else None
         if "orig" in g["roles"]:
             maprows.append((nm, g["roles"]["orig"], lab("放款金额", "amount disbursed", "nominal pencairan")))
         if "loans" in g["roles"]:
@@ -2704,6 +2736,11 @@ def run_aggregate(a, out, L, tables, aggs, issues, add, notes):
             r["cur"] = vals[curc].values if curc else np.nan
             r["b1"] = vals[b1c].values if b1c else np.nan
             stock_parts.append(r)
+    if len(AGG_SCALED) == 1:
+        add("confirm", "hdr_scale", col=AGG_SCALED[0][0], n=f"{AGG_SCALED[0][1]:,.0f}")
+    elif AGG_SCALED:
+        add("confirm", "hdr_scale_n", cols=("、" if L == "zh" else ", ").join(
+            f"「{c}」× {f:,.0f}" if L == "zh" else f"'{c}' × {LOCN(f)}" if L == "id" else f"'{c}' × {f:,.0f}" for c, f in AGG_SCALED))
     vin = pd.DataFrame(columns=["vintage", "months_on_book", "loans", "orig", "dpd30p", "dpd90p"])
     if vin_parts:
         v = pd.concat(vin_parts, ignore_index=True)
@@ -3239,7 +3276,7 @@ def main(argv=None):
         return s, phv
 
     unit_info = {}
-    hdr_scaled = set()
+    hdr_scaled, hdr_scaled_list = set(), []   # (column, factor): one point in section 2 lists them all
     def nums(fk, field, fill=None):
         s, nbad, ids, info = parse_numbers(col(fk, field), NUM_KIND.get(field, "amount"), a.country)
         unit_info[(fk, field)] = info
@@ -3254,13 +3291,13 @@ def main(argv=None):
             notes.append(T("num_mult", L, file=fk, field=field, n=f"{info['multiplier']:,}"))
         hc = origcol.get(field, "")
         if a.amount_scale == 1 and NUM_KIND.get(field, "amount") == "amount" and hc:
-            sc = 1e6 if HDR_MILLION.search(hc) else 1e3 if HDR_THOUSAND.search(hc) else 1
+            sc = hdr_scale(hc)
             if sc != 1:
                 s = s * sc
                 key_ = (hc, sc)
                 if key_ not in hdr_scaled:
                     hdr_scaled.add(key_)
-                    add("confirm", "hdr_scale", col=hc, n=f"{sc:,.0f}")
+                    hdr_scaled_list.append(key_)
         return s.fillna(fill) if fill is not None else s
 
     # ---- loans
@@ -3985,6 +4022,11 @@ def main(argv=None):
         issues.append(("fyi" if abs(mc[1] / mc[2] - 1) < 0.15 or mk_ok else "confirm",
                        T("markup_check", L, mob=mc[0], impl=mc[1], rate=mc[2], verdict=verdict)))
     ready = not any(l == "must" for l, _ in issues)
+    if len(hdr_scaled_list) == 1:
+        add("confirm", "hdr_scale", col=hdr_scaled_list[0][0], n=f"{hdr_scaled_list[0][1]:,.0f}")
+    elif hdr_scaled_list:
+        add("confirm", "hdr_scale_n", cols=jn([(f"「{c}」× {f:,.0f}" if L == "zh" else f"'{c}' × {LOCN(f):s}" if L == "id" else f"'{c}' × {f:,.0f}")
+                                               for c, f in hdr_scaled_list]))
     return finish(a, out, L, issues, notes, mapping_rows, dict(health=health, vin=vin, fpd=fpd, cm=cm, charts=charts), ready)
 
 def finish(a, out, L, issues, notes, mapping_rows, res, ready):
