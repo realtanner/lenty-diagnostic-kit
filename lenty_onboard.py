@@ -143,6 +143,8 @@ M.update({
                  "Loan IDs in the {file} data are written differently from the loan list ({how}, e.g. {ex}); {n} were matched after ignoring that difference. Please confirm they are the same IDs."),
  "table_blocks": ("{file} 分成 {n} 段，每段前面重复一次表头（共 {r} 行），段标题 {ti} 行；这些行不是数据，已去掉，各段合在一起读。",
                   "{file} is kept in {n} blocks with the header row repeated before each ({r} rows) and {ti} block title rows; those rows are not data and were left out, and the blocks were read as one table."),
+ "split_pay": ("{file} 里有 {n} 期分几次还、写成多行（共 {rows} 行）：同一期的几次还款已经加在一起，这一期按加起来够应还金额的那天算还清。",
+               "{file} has {n} installments paid in several parts, one row per part ({rows} rows): the parts were added up, and each installment counts as paid on the day the parts reach the amount due."),
  "wide_tracker": ("{file} 每期占一组列（{cols}，最多 {n} 期），已转成每期一行再读。", "{file} has one block of columns per installment ({cols}, up to {n} installments); it was turned into one row per installment before reading."),
  "due_split": ("还款计划只有每期应还总额（{col}），没有分本金利息：每期本金按放款金额 ÷ 期数，其余算利息。", "The schedule gives only the total due per installment ({col}): principal per installment was taken as the amount lent ÷ number of installments, the rest as interest."),
  "country_guess": ("没有指定国家，按金额符号和列名判断是 {c}（影响日期写法的默认判断和行业对比）。不对的话用 --country 重跑。",
@@ -379,6 +381,7 @@ M_ID = {
  "sci_ids": "{pct} ID pinjaman di {file} berbentuk seperti 1.23E+11: Excel mengubah ID panjang menjadi angka, sehingga tidak lagi cocok dengan file lain. Mohon ekspor kolom ID sebagai teks (atau pakai CSV langsung dari sistem, tanpa dibuka dan disimpan ulang di Excel).",
  "ids_aligned": "ID pinjaman di data {file} ditulis berbeda dari daftar pinjaman ({how}, misalnya {ex}); {n} pinjaman dicocokkan setelah perbedaan itu diabaikan. Mohon konfirmasi bahwa ID-nya sama.",
  "table_blocks": "{file} terbagi dalam {n} blok dengan baris judul kolom diulang sebelum setiap blok ({r} baris) dan {ti} baris judul blok; baris-baris itu bukan data sehingga tidak dipakai, dan semua blok dibaca sebagai satu tabel.",
+ "split_pay": "{file} memiliki {n} cicilan yang dibayar beberapa kali, satu baris per pembayaran ({rows} baris): pembayarannya dijumlahkan, dan cicilan dianggap lunas pada hari jumlahnya mencapai tagihan.",
  "wide_tracker": "{file} memiliki satu blok kolom per cicilan ({cols}, sampai {n} cicilan); diubah menjadi satu baris per cicilan sebelum dibaca.",
  "due_split": "Jadwal hanya berisi total tagihan per cicilan ({col}): pokok per cicilan diambil dari nominal pinjaman ÷ jumlah cicilan, sisanya sebagai bunga.",
  "country_guess": "Negara tidak disebutkan; nominal dan nama kolom menunjukkan {c} (dipakai untuk tanggal yang ambigu dan perbandingan industri). Jika keliru, jalankan ulang dengan --country.",
@@ -3470,9 +3473,41 @@ def main(argv=None):
             rp["due_principal"] = nums(R, "due_principal", 0.0) * a.amount_scale
             rp["due_interest"] = nums(R, "due_interest", 0.0) * a.amount_scale
         rp["payment_date"], ph_vals = dates(R, "payment_date")
+        # one installment paid in several rows (same loan and installment, the same amounts due, one row per part payment):
+        # the parts are added up, and the installment counts as paid on the date the parts reach what was due
+        k_ = ["loan_id", "installment_number"]
+        split_pay = 0
+        if rp.duplicated(k_).any():
+            if paid_from == "amount":
+                rp["_tot"] = nums(R, "paid_amount", 0.0).values * a.amount_scale
+                rp["_pi"] = (nums(R, "paid_interest", 0.0).values * a.amount_scale) if has(R, "paid_interest") else np.nan
+            elif paid_from != "status":
+                rp["_pp"] = nums(R, "paid_principal", 0.0).values * a.amount_scale
+                rp["_pi"] = nums(R, "paid_interest", 0.0).values * a.amount_scale
+            d_ = rp[rp.duplicated(k_, keep=False)]
+            same_due = d_.groupby(k_)[["due_principal", "due_interest"]].nunique().le(1).all(axis=1)
+            many_dates = d_.groupby(k_)["payment_date"].nunique().ge(2)
+            ok_keys = same_due & many_dates
+            if paid_from != "status" and ok_keys.any() and ok_keys.mean() >= 0.8:
+                rp["_row"] = np.arange(len(rp))
+                gk = rp.set_index(k_).index.isin(ok_keys[ok_keys].index)
+                one, many = rp[~gk], rp[gk].sort_values(k_ + ["payment_date"])
+                due_tot = many["due_principal"] + many["due_interest"]
+                paid_ = many["_tot"] if paid_from == "amount" else many["_pp"] + many["_pi"]
+                cum = paid_.groupby([many[c] for c in k_]).cumsum()
+                reach = many.loc[cum >= 0.99 * due_tot - 1].groupby(k_)["payment_date"].min()
+                agg = many.groupby(k_, as_index=False).agg(due_date=("due_date", "first"), due_principal=("due_principal", "first"),
+                                                          due_interest=("due_interest", "first"), payment_date=("payment_date", "max"),
+                                                          _row=("_row", "first"),
+                                                          **{c: (c, "sum") for c in ("_tot", "_pi", "_pp") if c in many})
+                agg["payment_date"] = agg.set_index(k_).index.map(reach).where(agg.set_index(k_).index.isin(reach.index), agg["payment_date"].values)
+                agg["payment_date"] = pd.to_datetime(agg["payment_date"])
+                split_pay = int(len(many) - len(agg))
+                rp = pd.concat([one, agg], ignore_index=True).sort_values("_row").reset_index(drop=True)
+                add("fyi", "split_pay", file=R, n=f"{len(agg):,}", rows=f"{len(many):,}")
         if paid_from == "amount":
-            tot = nums(R, "paid_amount", 0.0) * a.amount_scale
-            pint = nums(R, "paid_interest", 0.0) * a.amount_scale if has(R, "paid_interest") else np.minimum(tot, rp["due_interest"])
+            tot = rp["_tot"] if "_tot" in rp else nums(R, "paid_amount", 0.0) * a.amount_scale
+            pint = (rp["_pi"] if "_pi" in rp else nums(R, "paid_interest", 0.0) * a.amount_scale) if has(R, "paid_interest") else np.minimum(tot, rp["due_interest"])
             rp["paid_interest"] = pint
             rp["paid_principal"] = np.minimum((tot - pint).clip(lower=0), rp["due_principal"])
             near = rp["paid_principal"] >= rp["due_principal"] * 0.99 - 1     # rounding of the borrower's installment
@@ -3487,8 +3522,9 @@ def main(argv=None):
             rp["paid_principal"] = np.where(full, rp["due_principal"], 0.0)
             rp["paid_interest"] = np.where(full, rp["due_interest"], 0.0)
         else:
-            rp["paid_principal"] = nums(R, "paid_principal", 0.0) * a.amount_scale
-            rp["paid_interest"] = nums(R, "paid_interest", 0.0) * a.amount_scale
+            rp["paid_principal"] = rp["_pp"] if "_pp" in rp else nums(R, "paid_principal", 0.0) * a.amount_scale
+            rp["paid_interest"] = rp["_pi"] if "_pi" in rp else nums(R, "paid_interest", 0.0) * a.amount_scale
+        rp = rp.drop(columns=[c for c in ("_tot", "_pi", "_pp", "_row") if c in rp])
         ph_vals = [v for v in ph_vals if v]
         if ph_vals:
             notes.append(T("unpaid_marker", L, vals=", ".join(repr(v) for v in ph_vals)))
