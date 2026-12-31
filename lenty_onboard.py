@@ -853,7 +853,9 @@ def detect_header(grid, fields, max_rows=30):
         cells = [c for c in grid.iloc[i].tolist() if str(c).strip() and not re.fullmatch(r"[\d.,\s/:-]+", str(c).strip())]
         if len(cells) < 2:
             continue
-        sc = sum(1 for c in cells if max(field_score(c, f) for f in fields) >= 0.75) + 0.01 * len(cells)
+        # an accounting journal's own column names (Account, Debit, Credit) count as known too
+        jr = lambda c: any(rx.search(norm(c)) or rx.search(str(c).strip().lower()) for rx in (JR_ACC, JR_DR, JR_CR))
+        sc = sum(1 for c in cells if jr(c) or max(field_score(c, f) for f in fields) >= 0.75) + 0.01 * len(cells)
         if sc > best:
             best, best_i = sc, i
     return best_i, best
