@@ -174,6 +174,7 @@ S = {
   "bm_growth_warn": "Your outstanding balance grew {g} in the last 12 months. In a fast-growing book most loans are too young to have gone 90+ days late, so the stock ratio flatters you; the vintage view in section 3 is the fairer comparison.",
   "bm_date_warn": "Your data ends in {own}, while the industry figures are for {bm}. The comparison shows the size of the gap, not today's position.",
   "ch_bm": "Your 90+ ratio by month, with industry reference lines",
+  "ch_p1": "Your 90+ ratio, last {n} months", "ch_p1_vin": "DPD30+ at MOB3 by vintage",
   "bm_line": "Industry, {m}",
   # recs
   "rec_hot_t": "Tighten or reprice {seglabel}",
@@ -351,6 +352,7 @@ S = {
   "bm_growth_warn": "你方在贷余额过去 12 个月增长 {g}。增长快的盘子里大部分贷款还太新，来不及逾期 90 天，时点比例会偏好看；第 3 节的批次口径更公平。",
   "bm_date_warn": "你方数据截至 {own}，行业数据是 {bm}。这里的对比只说明差距大小，不代表今天的位置。",
   "ch_bm": "你方 90+ 比例（按月），含行业参考线",
+  "ch_p1": "你方 90+ 比例，最近 {n} 个月", "ch_p1_vin": "各批次 MOB3 的 DPD30+",
   "bm_line": "行业，{m}",
   "rec_hot_t": "收紧或提价：{seglabel}",
   "rec_hot_b": "它占放款额 {share}，却占 MOB{mob} {metric}余额的 {share90}，是全盘的 {mult} 倍，净利差（{net}）低于全盘（{booknet}），定价没有覆盖风险。建议对这个客群的新贷款试行 1–2 个月更严的准入线或更高定价，并和其他客群比较 MOB3 DPD30+。",
@@ -524,6 +526,7 @@ S = {
   "bm_growth_warn": "Saldo outstanding Anda tumbuh {g} dalam 12 bulan terakhir. Di portofolio yang tumbuh cepat, sebagian besar pinjaman masih terlalu muda untuk terlambat 90 hari, sehingga rasio akhir bulan ini terlihat lebih baik dari kenyataannya; tampilan vintage di bagian 3 adalah perbandingan yang lebih adil.",
   "bm_date_warn": "Data Anda berakhir pada {own}, sedangkan angka industri untuk {bm}. Perbandingan ini menunjukkan besarnya selisih, bukan posisi hari ini.",
   "ch_bm": "Rasio 90+ Anda per bulan, dengan garis acuan industri",
+  "ch_p1": "Rasio 90+ Anda, {n} bulan terakhir", "ch_p1_vin": "DPD30+ pada MOB3 per angkatan",
   "bm_line": "Industri, {m}",
   "rec_hot_t": "Perketat atau naikkan harga: {seglabel}",
   "rec_hot_b": "Segmen ini {share} dari nominal pinjaman tetapi {share90} dari saldo {metric} pada MOB{mob}, {mult} kali rasio portofolio, dan margin bersihnya ({net}) di bawah portofolio ({booknet}), jadi harganya tidak menutup risiko. Uji batas persetujuan yang lebih ketat atau harga yang lebih tinggi untuk pinjaman baru di segmen ini selama satu atau dua bulan, lalu bandingkan DPD30+ MOB3-nya dengan bagian portofolio lainnya.",
@@ -1009,6 +1012,60 @@ def seglabel(lang, r, cap=False):
     t = f"{d.lower()} {r['level']}{cur}"
     return t[0].upper() + t[1:] if cap else t
 
+def page1_chart(out, lang, stock, vin, bm):
+    """One small chart for page 1: the book's 90+ ratio over the last 12 months with the industry line, or, without
+    month-end figures, DPD30+ at MOB3 of the latest vintages. Returns the markdown image line, or None."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import logging
+    logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)
+    import matplotlib.pyplot as plt
+    from matplotlib import font_manager
+    from matplotlib.ticker import FuncFormatter
+    if lang == "zh":
+        import os
+        for f in [os.environ.get("LENTY_CJK_FONT", "")] + CJK_FONTS:
+            if f and Path(f).exists():
+                font_manager.fontManager.addfont(f)
+                plt.rcParams["font.family"] = font_manager.FontProperties(fname=f).get_name()
+                break
+    plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 8})
+    BLUE, ORANGE, RED = "#2a6f97", "#dd8452", "#c44e52"
+    s = stock.dropna(subset=["r90"]).tail(12) if len(stock) and "r90" in stock else stock.iloc[0:0]
+    v = vin[vin["months_on_book"] == 3].dropna(subset=["dpd30p"]).sort_values("vintage").tail(12) if len(vin) else vin
+    fig, ax = plt.subplots(figsize=(7.2, 1.85))
+    if len(s) >= 3:
+        x = list(range(len(s)))
+        ax.plot(x, s["r90"], marker="o", ms=3, color=BLUE, lw=1.6)
+        ax.annotate(LOC(f"{s['r90'].iloc[-1]:.2f}%"), (x[-1], s["r90"].iloc[-1]), textcoords="offset points", xytext=(4, 4), fontsize=7.5, color=BLUE)
+        top = s["r90"].max()
+        if bm:
+            ref = bm["headline"]["value"]
+            ax.axhline(ref, color=ORANGE, ls="--", lw=1)
+            ax.text(0, ref, " " + bl(bm["headline"]["label"], lang), va="bottom", fontsize=6.5, color=ORANGE)
+            top = max(top, ref)
+            if bm.get("flag_line"):
+                fl = bm["flag_line"]["value"]
+                ax.axhline(fl, color=RED, ls=":", lw=1)
+                top = max(top, fl)
+        ax.set_xticks(x); ax.set_xticklabels(list(s["obs_month"]), fontsize=6.5, rotation=0 if len(s) <= 6 else 45)
+        ax.set_ylim(0, top * 1.3 if top > 0 else 1)
+        ax.set_title(tr(lang, "ch_p1", n=len(s)), fontsize=8.5, loc="left")
+    elif len(v) >= 3:
+        x = list(range(len(v)))
+        ax.bar(x, v["dpd30p"], color=BLUE, width=0.6)
+        ax.set_xticks(x); ax.set_xticklabels(list(v["vintage"]), fontsize=6.5, rotation=0 if len(v) <= 6 else 45)
+        ax.set_title(tr(lang, "ch_p1_vin"), fontsize=8.5, loc="left")
+    else:
+        plt.close(fig)
+        return None
+    ax.set_ylabel("%", fontsize=7); ax.grid(axis="y", alpha=.3); ax.tick_params(axis="y", labelsize=6.5)
+    if lang == "id":
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda y, _p: LOC(f"{y:g}")))
+    cdir = Path(out) / "charts" / lang; cdir.mkdir(parents=True, exist_ok=True)
+    fig.tight_layout(); fig.savefig(cdir / "page1.png", dpi=150); plt.close(fig)
+    return f"![page1](charts/{lang}/page1.png)"
+
 # ======================================================================== summary tables only (no loan-level data)
 S["en"].update({
  "ag_cover": "Data: summary tables ({kinds}){vins}; observed through {obs}.",
@@ -1198,6 +1255,9 @@ def build_aggregate(args, d, checks):
         headline.append(tr(lang, "ag_hl_cm1", cm1=P(cm["cm1"].mean()), nm=len(cm)))
     headline.append(tr(lang, "ag_hl_limits"))
     w(f"**{headline[0]}**"); w("")
+    p1 = page1_chart(out, lang, st_, vin, bm)
+    if p1:
+        w(p1); w("")
     w(f"### {tr(lang, 'exec_findings')}"); w("")
     for i, f_ in enumerate(headline[1:], 1):
         w(f"{i}. {f_}")
@@ -1572,6 +1632,10 @@ def build(args):
         headline.append(tr(lang, key, metric=vtr["metric"], mob=vtr["mob"], new=P(vtr["new"]), old=P(vtr["old"]), loans=N(vtr.get("loans", 0))))
     w(f"**{headline[0]}**" if headline else "")
     w("")
+    p1 = page1_chart(out, lang, stock, vin, bm) if level != "status_only" else None
+    if p1:
+        w(p1)
+        w("")
     w(f"### {tr(lang, 'exec_findings')}")
     w("")
     finds = headline[1:]
