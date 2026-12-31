@@ -141,6 +141,8 @@ M.update({
              "{pct} of the loan IDs in {file} look like 1.23E+11: Excel turned long IDs into numbers, so they no longer match the other files. Please export the ID column as text (or use the system's CSV directly, without opening and saving it in Excel)."),
  "ids_aligned": ("{file} 里的贷款编号写法和放款表不同（{how}，例如 {ex}），按去掉这些差别后的编号对上了 {n} 笔。请确认是同一套编号。",
                  "Loan IDs in the {file} data are written differently from the loan list ({how}, e.g. {ex}); {n} were matched after ignoring that difference. Please confirm they are the same IDs."),
+ "table_blocks": ("{file} 分成 {n} 段，每段前面重复一次表头（共 {r} 行），段标题 {ti} 行；这些行不是数据，已去掉，各段合在一起读。",
+                  "{file} is kept in {n} blocks with the header row repeated before each ({r} rows) and {ti} block title rows; those rows are not data and were left out, and the blocks were read as one table."),
  "wide_tracker": ("{file} 每期占一组列（{cols}，最多 {n} 期），已转成每期一行再读。", "{file} has one block of columns per installment ({cols}, up to {n} installments); it was turned into one row per installment before reading."),
  "due_split": ("还款计划只有每期应还总额（{col}），没有分本金利息：每期本金按放款金额 ÷ 期数，其余算利息。", "The schedule gives only the total due per installment ({col}): principal per installment was taken as the amount lent ÷ number of installments, the rest as interest."),
  "country_guess": ("没有指定国家，按金额符号和列名判断是 {c}（影响日期写法的默认判断和行业对比）。不对的话用 --country 重跑。",
@@ -376,6 +378,7 @@ M_ID = {
  "hdr_scale": "Nama kolom '{col}' menyebut nominal dalam ribuan, puluh ribuan atau jutaan, jadi semua nilainya dikalikan {n}. Jika keliru, jalankan ulang dengan --amount-scale 1.",
  "sci_ids": "{pct} ID pinjaman di {file} berbentuk seperti 1.23E+11: Excel mengubah ID panjang menjadi angka, sehingga tidak lagi cocok dengan file lain. Mohon ekspor kolom ID sebagai teks (atau pakai CSV langsung dari sistem, tanpa dibuka dan disimpan ulang di Excel).",
  "ids_aligned": "ID pinjaman di data {file} ditulis berbeda dari daftar pinjaman ({how}, misalnya {ex}); {n} pinjaman dicocokkan setelah perbedaan itu diabaikan. Mohon konfirmasi bahwa ID-nya sama.",
+ "table_blocks": "{file} terbagi dalam {n} blok dengan baris judul kolom diulang sebelum setiap blok ({r} baris) dan {ti} baris judul blok; baris-baris itu bukan data sehingga tidak dipakai, dan semua blok dibaca sebagai satu tabel.",
  "wide_tracker": "{file} memiliki satu blok kolom per cicilan ({cols}, sampai {n} cicilan); diubah menjadi satu baris per cicilan sebelum dibaca.",
  "due_split": "Jadwal hanya berisi total tagihan per cicilan ({col}): pokok per cicilan diambil dari nominal pinjaman ÷ jumlah cicilan, sisanya sebagai bunga.",
  "country_guess": "Negara tidak disebutkan; nominal dan nama kolom menunjukkan {c} (dipakai untuk tanggal yang ambigu dan perbandingan industri). Jika keliru, jalankan ulang dengan --country.",
@@ -881,6 +884,19 @@ def frame_from_grid(grid, fields):
     df = grid.iloc[h + 1:].copy()
     df.columns = cols
     df = df.loc[(df != "").any(axis=1)].reset_index(drop=True)
+    # one table kept in blocks (a block per month or branch): the header row comes again before each block, often after a
+    # title row ("Pencairan Januari 2026"); those rows are not data. (Subtotal rows go later, with the "Total" rows.)
+    if len(df) and len(hdr) >= 4:
+        hv = [re.sub(r"\s+", " ", str(x)).strip().lower() for x in hdr]
+        low = df.apply(lambda c: c.str.lower().str.replace(r"\s+", " ", regex=True))
+        filled = (df != "").sum(axis=1)
+        same = sum((low.iloc[:, j] == hv[j]) & (hv[j] != "") for j in range(len(hv)))
+        rep = (same >= 3) & (same >= 0.6 * filled)
+        if rep.any():
+            nxt = rep.shift(-1, fill_value=False)
+            title = (filled == 1) & nxt
+            df = df.loc[~(rep | title)].reset_index(drop=True)
+            df.attrs["blocks"] = (int(rep.sum()), int(title.sum()))
     return df, h
 
 def read_tables(path, sheet, hint, fields):
@@ -2880,6 +2896,10 @@ def main(argv=None):
                     add("must", "unreadable", file=Path(p).name, err=type(e).__name__ + ": " + str(e)[:160])
     if not tables and not issues:
         add("must", "no_tables")
+    for t in tables:
+        if t["df"].attrs.get("blocks"):
+            nr_, nt_ = t["df"].attrs["blocks"]
+            add("fyi", "table_blocks", file=t["name"], n=nr_ + 1, r=nr_, ti=nt_)
     # summary tables (balances by disbursement month x MOB, a vintage triangle, month-end bands): no loan-level rows
     id_alias = set().union(*[f["alias_set"] for f in fields if f["field"] == "loan_id"])
     aggs = [aggregate_table(t, id_alias, a.country) for t in tables]
