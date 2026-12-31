@@ -191,6 +191,8 @@ M.update({
  "context_map": ("{file} 是收款记录（有付款日期、没有应还日期），所以这些列按「实收」读：{pairs}。", "{file} is a payment record (payment dates, no due dates), so these columns were read as amounts paid: {pairs}."),
  "journal_read": ("{file} 是会计软件的记账凭证（每笔一行一个科目，借方、贷方）：借记现金或银行（{cash}）、贷记贷款科目（{acc}）的 {n} 笔按收款读，金额取收到的现金，本金和利息分在几行的合成一笔。全部 {tx} 笔凭证里，放款 {rel} 笔、核销 {wo} 笔、作废或金额为 0 的 {zero} 笔、其他（费用等）{other} 笔没有用。请确认这些就是收款的科目。",
                    "{file} is an accounting journal (one line per account, debit and credit): the {n} entries that debit cash or a bank ({cash}) and credit a loan account ({acc}) were read as payments, using the cash received; principal and interest on separate lines count as one payment. Of the {tx} entries, {rel} loan releases, {wo} write-offs, {zero} voided or zero entries and {other} others (expenses and the like) were not used. Please confirm these are the accounts your collections go to."),
+ "journal_cash_only": ("{file} 只有现金和银行科目（{acc}）的明细，没有贷款科目：{n} 笔借方（收到的钱）里，摘要认得出贷款编号的才按还款读，其余（例如储蓄、其他收入）不算；贷方（付出去的钱）不用。请确认摘要里写了贷款编号的就是还款。",
+                       "{file} holds only cash and bank accounts ({acc}), no loan account: of its {n} debits (money received), only those whose description holds a loan number were read as payments; the rest (savings deposits, other income) and the credits (money paid out) were not used. Please confirm that an amount with a loan number in its description is a repayment."),
  "journal_loan_only": ("{file} 只有贷款科目（{acc}）一个科目的明细：它的 {n} 笔贷方按还款本金读（这个科目里没有利息），借方按放款。核销如果也记在这个科目的贷方，会被当成还款；请确认没有，或者把现金和银行科目一起导出。",
                        "{file} holds only the loan account ({acc}): its {n} credits were read as principal repaid (interest is not in this account) and its debits as loan releases. A write-off credited to this account would read as a repayment: please confirm there are none, or export the cash and bank accounts too."),
  "journal_fee": ("{file}：同一笔收款里贷记到 {acc} 的金额按滞纳金读，记在「Late Fee」一列。", "{file}: in a payment, the amount credited to {acc} was read as the late charge (column 'Late Fee')."),
@@ -497,6 +499,7 @@ M_ID.update({
  "rekening_id": "Di {file}, '{col}' dibaca sebagai nomor rekening pinjaman (sebutan umum di koperasi) dan dipakai sebagai ID pinjaman, tidak dibuang sebagai data pribadi. Jika sebenarnya itu rekening bank peminjam, beri tahu kami.",
  "context_map": "{file} adalah catatan pembayaran (ada tanggal bayar, tanpa tanggal jatuh tempo), jadi kolom berikut dibaca sebagai nominal yang dibayar: {pairs}.",
  "journal_read": "{file} adalah jurnal akuntansi (satu baris per akun, debit dan kredit): {n} transaksi yang mendebit kas atau bank ({cash}) dan mengkredit akun pinjaman ({acc}) dibaca sebagai pembayaran, memakai kas yang diterima; pokok dan bunga di baris terpisah dihitung satu pembayaran. Dari {tx} transaksi, {rel} pencairan pinjaman, {wo} hapus buku, {zero} yang dibatalkan atau bernilai nol dan {other} lainnya (biaya dan sejenisnya) tidak dipakai. Mohon konfirmasi bahwa ini akun tempat penerimaan angsuran dicatat.",
+ "journal_cash_only": "{file} hanya berisi akun kas dan bank ({acc}), tanpa akun pinjaman: dari {n} debit (uang masuk), hanya yang deskripsinya memuat nomor pinjaman dibaca sebagai pembayaran; sisanya (simpanan, pendapatan lain) dan kredit (uang keluar) tidak dipakai. Mohon konfirmasi bahwa jumlah yang deskripsinya memuat nomor pinjaman adalah angsuran.",
  "journal_loan_only": "{file} hanya berisi akun pinjaman ({acc}): {n} kreditnya dibaca sebagai pokok yang dibayar (bunga tidak ada di akun ini) dan debitnya sebagai pencairan. Hapus buku yang dikredit ke akun ini akan terbaca sebagai pembayaran: mohon pastikan tidak ada, atau ekspor juga akun kas dan bank.",
  "journal_fee": "{file}: dalam satu pembayaran, jumlah yang dikredit ke {acc} dibaca sebagai denda keterlambatan (kolom 'Late Fee').",
  "journal_no_loan": "{file} tampaknya jurnal akuntansi ({cols}), tetapi dari {tx} transaksinya tidak ada yang mendebit kas atau bank dan mengkredit akun pinjaman, jadi pembayaran tidak ditemukan. Mohon beri tahu akun mana yang mencatat pinjaman (misalnya 'Piutang Pinjaman' atau 'Loans Receivable'), atau ekspor penerimaan angsuran secara terpisah.",
@@ -1532,15 +1535,20 @@ def journal_receipts(df):
     g_["lr_amt"] = w.groupby("g")["lr_cr_amt"].sum()
     coll = g_[g_["lr_cr"] & (g_["cash"] > 0)]
     only_loan = bool(len(w)) and bool(loan_acc.all()) and coll.empty
+    only_cash = bool(len(w)) and not bool(loan_acc.any()) and bool(cash_acc.all())
     if only_loan:   # only the loan account's ledger was exported: its credits are the repayments (principal)
         coll = g_[g_["lr_cr"]].copy()
         coll["cash"] = coll["lr_amt"]
+    elif only_cash:   # only the cash and bank accounts: every amount received is a candidate; the loan number decides
+        coll = g_[g_["cash"] > 0].copy()
     cnt = {"tx": len(g_), "coll": len(coll), "release": int((g_["lr_dr"] & g_["cash_cr"]).sum()),
            "writeoff": 0 if only_loan else int((g_["lr_cr"] & (g_["cash"] <= 0) & (g_["amt"] > 0)).sum()),
            "zero": int(((g_["amt"] == 0) & (g_["lr_cr"] | g_["lr_dr"] | (g_["cash"] == 0))).sum()),
            "acc": sorted(set(w.loc[loan_acc & w["lr_cr"], "ao"]))[:3], "cash_acc": sorted(set(w.loc[cash_acc & (w["dr"] > 0) & w["g"].isin(coll.index), "ao"]))[:4],
            "fee_acc": sorted(set(w.loc[fee_acc & (w["cr"] > 0) & w["g"].isin(coll.index), "ao"]))[:3],
-           "cols": [acc, dr, cr], "only_loan": only_loan, "sectioned": sectioned}
+           "cols": [acc, dr, cr], "only_loan": only_loan, "only_cash": only_cash, "sectioned": sectioned}
+    if only_cash:
+        cnt["acc"] = sorted(set(w["ao"]))[:4]
     if only_loan:
         g_["crs"] = w.groupby("g")["cr"].sum()
         cnt["release"] = int((g_["lr_dr"] & ~g_["lr_cr"]).sum())
@@ -2956,7 +2964,9 @@ def main(argv=None):
         if j_ is not None:
             t["df"], jc_ = j_
             t["journal"] = jc_
-            if jc_["coll"] and jc_["only_loan"]:
+            if jc_["coll"] and jc_["only_cash"]:
+                add("confirm", "journal_cash_only", file=t["name"], n=f'{jc_["coll"]:,}', acc=jn(jc_["acc"]))
+            elif jc_["coll"] and jc_["only_loan"]:
                 add("confirm", "journal_loan_only", file=t["name"], n=f'{jc_["coll"]:,}', acc=jn(jc_["acc"]), rel=f'{jc_["release"]:,}')
             elif jc_["coll"]:
                 add("confirm", "journal_read", file=t["name"], n=f'{jc_["coll"]:,}', tx=f'{jc_["tx"]:,}', acc=jn(jc_["acc"]), cash=jn(jc_["cash_acc"]),
