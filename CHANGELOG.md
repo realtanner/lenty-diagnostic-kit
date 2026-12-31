@@ -2,6 +2,10 @@
 
 What changed in each version of the Lenty self-serve diagnostic kit. Each version is a git tag and a GitHub release with the same notes. To check that your copy matches a version, see "Version and checksums" in the README.
 
+## v0.1.8 (unreleased)
+
+- Report page 1 has one small chart under the headline: the book's 90+ ratio over the last 12 months with the industry figure (and the regulator's flag line where there is one), or, without month-end figures, DPD30+ at MOB3 of the latest vintages.
+
 ## v0.1.7 (2026-12-31)
 
 - Apache Fineract / Mifos X transaction table (m_loan_transaction): the type code in transaction_type_enum is read (2 repayment counted; disbursements, accruals, waivers and the rest left out), and rows flagged is_reversed = 1 are left out. Next to the repayment schedule, it dates the part-paid installments the schedule leaves undated (collections applied to the oldest installment first), so they no longer count as unpaid. New optional column is_reversed (also reversed, is_voided, dibatalkan).
