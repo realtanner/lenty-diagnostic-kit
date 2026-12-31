@@ -94,6 +94,11 @@ M = {
  "no_orig_date": ("贷款清单有 {n} 笔没有放款日期（「{col}」为空）{vals}，看起来是没有放款的申请（待审批、被拒、撤回），已排除。如果它们其实放了款，请补上放款日期。",
                   "{n} rows in the loan list have no disbursement date ('{col}' is blank){vals}; they look like applications that were never disbursed (pending, rejected or withdrawn) and were left out. If they were disbursed, please add the date."),
  "no_orig_vals": ("，状态多为{vals}", ", mostly with status {vals}"),
+ "wo_register": ("{file} 是核销清单：{n} 笔贷款的核销日期和金额已接回放款表{out}。",
+                 "{file} is a write-off register: the write-off dates and amounts of {n} loans were put onto the loan list{out}."),
+ "wo_register_out": ("；另有 {m} 笔不在放款表里（没有放款日期和金额），没有算进去", "; {m} more are not in the loan list (no disbursement date or amount) and were left out"),
+ "wo_only": ("{n} 笔已核销贷款在还款表里没有记录（多半是核销后从系统里移走了）。这些贷款按核销日期往回推 {d} 天开始逾期、在核销日核销；之前还了多少本金按核销本金倒推，没有核销本金就当一分没还。它们的首期逾期（FPD）和利息算不了。",
+             "{n} written-off loans have no repayment rows (most likely moved out of the system when written off). They are counted as overdue from {d} days before their write-off date and written off on that date; principal repaid before that is the amount lent less the principal written off, or nothing if no amount is given. Their first-payment default (FPD) and interest cannot be measured."),
  "no_rep": ("放款表有 {n} 笔贷款（{pct}）在还款表里没有任何记录，这些贷款没法算逾期，已排除。请补还款计划。",
             "{n} loans ({pct}) have no repayment rows and were excluded; please add their schedules."),
  "no_first": ("有 {n} 笔贷款没有第 1 期，首期逾期（FPD）算不了这些贷款。", "{n} loans have no installment 1; FPD excludes them."),
@@ -350,6 +355,9 @@ M_ID = {
  "orphan_rep": "{n} pinjaman di file angsuran tidak ada di file pinjaman; diabaikan.",
  "no_orig_date": "{n} baris di daftar pinjaman tidak punya tanggal pencairan ('{col}' kosong){vals}; tampaknya ini pengajuan yang tidak pernah dicairkan (menunggu persetujuan, ditolak atau dibatalkan) dan tidak dihitung. Jika sebenarnya sudah dicairkan, mohon lengkapi tanggalnya.",
  "no_orig_vals": ", sebagian besar berstatus {vals}",
+ "wo_register": "{file} adalah daftar hapus buku: tanggal dan nilai hapus buku {n} pinjaman dipasangkan ke daftar pinjaman{out}.",
+ "wo_register_out": "; {m} lainnya tidak ada di daftar pinjaman (tanpa tanggal dan nilai pencairan) dan tidak dihitung",
+ "wo_only": "{n} pinjaman yang sudah dihapus buku tidak punya baris angsuran (kemungkinan dipindahkan dari sistem saat dihapus buku). Pinjaman ini dihitung menunggak sejak {d} hari sebelum tanggal hapus bukunya dan dihapus buku pada tanggal itu; pokok yang sudah dibayar sebelumnya = nilai pinjaman dikurangi pokok yang dihapus buku, atau nol jika nilainya tidak ada. FPD dan bunga pinjaman ini tidak bisa diukur.",
  "no_rep": "{n} pinjaman ({pct}) tidak punya baris angsuran dan dikeluarkan; mohon tambahkan jadwal angsurannya.",
  "no_first": "{n} pinjaman tidak punya cicilan ke-1; FPD tidak menghitung pinjaman ini.",
  "gaps": "{n} pinjaman memiliki nomor cicilan yang tidak berurutan.",
@@ -1777,6 +1785,8 @@ def table_groups(mp):
         g.add("monthly_snapshot")
     if "repayments" not in g and "payment_date" in has and ({"paid_amount", "paid_principal", "paid_interest"} & has):
         g.add("ledger")
+    if not g and "loan_id" in has and {"writeoff_date", "writeoff_amount"} & has:
+        g.add("writeoffs")   # a write-off register kept apart from the loan list: loan number, write-off date and/or amount
     return g
 
 def tables_label(names, lang="en"):
@@ -1874,6 +1884,26 @@ def build_performance(lo, rp, as_of, last_ord, writeoff_dpd, tol=0.01):
         grid["prior_" + c] = g[c].shift(1)
     grid["prior_dpd_bucket"] = g["current_dpd_bucket"].shift(1)
     return grid
+
+def wo_rows(w, writeoff_dpd):
+    """Stand-in installment rows for written-off loans with no repayment rows (only a write-off date, maybe an amount):
+    one row for the principal written off, unpaid from writeoff_dpd days before the write-off date, so the loan ages
+    into 30+ and 90+ and is written off on its date; one paid row on the day before for the principal that had been repaid.
+    Numbered from 900 so that FPD and the installment checks leave them out. No interest is known."""
+    if w.empty:
+        return pd.DataFrame()
+    start = (w["writeoff_date"] - pd.to_timedelta(writeoff_dpd, unit="D")).clip(lower=w["origination_date"] + pd.Timedelta(days=1))
+    left = w["writeoff_amount"].where((w["writeoff_amount"] > 0) & (w["writeoff_amount"] <= w["origination_amount"]), w["origination_amount"])
+    unpaid = pd.DataFrame({"loan_id": w["loan_id"].values, "installment_number": 901, "due_date": start.values,
+                           "due_principal": left.values, "due_interest": 0.0, "payment_date": pd.NaT,
+                           "paid_principal": 0.0, "paid_interest": 0.0, "pay_ok": False})
+    rp_ = (w["origination_amount"] - left).values
+    paid = unpaid[rp_ > 0.01].copy()
+    if len(paid):
+        d0 = (start - pd.Timedelta(days=1)).values[rp_ > 0.01]
+        paid = paid.assign(installment_number=900, due_date=d0, due_principal=rp_[rp_ > 0.01], payment_date=d0,
+                           paid_principal=rp_[rp_ > 0.01], pay_ok=True)
+    return pd.concat([paid, unpaid], ignore_index=True)
 
 def sched_balance(amount, rate_annual_pct, term_months, k):
     """Scheduled principal left after k monthly installments (equal installments; straight line if no rate)."""
@@ -3162,7 +3192,7 @@ def main(argv=None):
         d["_sdate"] = t["sdate"]
         return d
     led_f = ["loan_id", "payment_date", "paid_amount", "paid_principal", "paid_interest", "late_fee_paid", "installment_number", "transaction_type"]
-    parts = {"loans": [], "repayments": [], "monthly_snapshot": [], "ledger": []}
+    parts = {"loans": [], "repayments": [], "monthly_snapshot": [], "ledger": [], "writeoffs": []}
     for t in tables:
         if "loan_id" not in t["map"]:
             continue
@@ -3170,7 +3200,8 @@ def main(argv=None):
             t["groups"].discard("ledger")      # one row per loan with a last-payment column: a loan list, not a ledger
         if "repayments" in t["groups"] and "loans" not in t["groups"]:
             t["groups"].discard("monthly_snapshot")   # a status column on installment rows is the installment's status
-        for g_, fl in (("loans", loan_f), ("repayments", rep_f), ("monthly_snapshot", sn_f), ("ledger", led_f)):
+        for g_, fl in (("loans", loan_f), ("repayments", rep_f), ("monthly_snapshot", sn_f), ("ledger", led_f),
+                       ("writeoffs", ["loan_id", "writeoff_date", "writeoff_amount"])):
             if g_ in t["groups"]:
                 parts[g_].append(take(t, fl))
     raw = {}
@@ -3274,7 +3305,7 @@ def main(argv=None):
     def has(fk, field):
         return raw[fk] is not None and field in raw[fk].columns
     def fld_level(fk, field):
-        return next((f["level"] for f in spec[fk] if f["field"] == field), "optional")
+        return next((f["level"] for f in spec.get(fk, []) if f["field"] == field), "optional")
 
     def dates(fk, field):
         s, fmt, nph, nbad, amb, phv, ex = parse_dates(col(fk, field), a.date_order if a.date_order != "auto" else "auto")
@@ -3371,6 +3402,21 @@ def main(argv=None):
         notes.append(T("freq_col", L, col=freq_src,
                        freq=jn([f"{FREQ_ZH.get(k, k) if L == 'zh' else k} {v:.0%}" for k, v in fc.head(3).items()])))
     lo["writeoff_date"] = dates("loans", "writeoff_date")[0] if has("loans", "writeoff_date") else pd.NaT
+    lo["writeoff_amount"] = nums("loans", "writeoff_amount") * a.amount_scale if has("loans", "writeoff_amount") else np.nan
+    if raw.get("writeoffs") is not None:
+        # a write-off register apart from the loan list: its dates and amounts go onto the loans it names
+        W = "writeoffs"
+        wr = pd.DataFrame({"loan_id": col(W, "loan_id").astype(str).str.strip()})
+        wr["writeoff_date"] = dates(W, "writeoff_date")[0] if has(W, "writeoff_date") else pd.NaT
+        wr["writeoff_amount"] = nums(W, "writeoff_amount") * a.amount_scale if has(W, "writeoff_amount") else np.nan
+        wr = wr.drop_duplicates("loan_id", keep="last").set_index("loan_id")
+        for c_ in ("writeoff_date", "writeoff_amount"):
+            lo[c_] = lo[c_].where(lo[c_].notna(), lo["loan_id"].map(wr[c_]))
+        n_in = int(wr.index.isin(set(lo["loan_id"])).sum())
+        add("fyi", "wo_register", file=tables_label(raw[W]["_tbl"].unique(), L), n=f"{n_in:,}",
+            out=(T("wo_register_out", L, m=f"{len(wr) - n_in:,}") if len(wr) > n_in else ""))
+    for c_ in ("writeoff_date", "writeoff_amount"):   # the same loan in the loan list and in a write-off sheet: keep the write-off
+        lo[c_] = lo.groupby("loan_id")[c_].transform("first")
     lo["application_date"] = dates("loans", "application_date")[0] if has("loans", "application_date") else pd.NaT
     lo["_tbl"] = raw["loans"]["_tbl"].values
     lo["int_method"] = raw["loans"]["_int_method"].replace("", "flat").values if "_int_method" in raw["loans"] else "flat"
@@ -3647,14 +3693,19 @@ def main(argv=None):
             add("fyi", "orphan_rep", n=f"{rp.loc[orphan, 'loan_id'].nunique():,}")
         rp = rp[~orphan]
         has_rep = lo["loan_id"].isin(set(rp["loan_id"]))
+        wo_only = ~has_rep & lo["writeoff_date"].notna()    # written-off loans whose schedules left the system with them
+        if wo_only.any():
+            add("fyi", "wo_only", n=f"{int(wo_only.sum()):,}", d=a.writeoff_dpd)
+        has_rep = has_rep | wo_only
         if (~has_rep).any():
             add("must" if (~has_rep).mean() > 0.05 else "confirm", "no_rep", n=f"{(~has_rep).sum():,}", pct=pct((~has_rep).sum(), len(lo)))
         lo = lo[has_rep]
+        wo_only_ids = set(lo.loc[wo_only[has_rep], "loan_id"])
         if lo.empty:
             add("must", "no_loans_left", why="no loan has repayment rows" if L == "en" else "没有一笔贷款有还款记录")
             return finish(a, out, L, issues, notes, mapping_rows, None, ready=False)
         first = rp.loc[rp["installment_number"] == 1, "loan_id"]
-        nf = (~lo["loan_id"].isin(set(first))).sum()
+        nf = (~lo["loan_id"].isin(set(first) | wo_only_ids)).sum()
         if nf:
             add("confirm", "no_first", n=f"{nf:,}")
         g = rp.groupby("loan_id")["installment_number"].agg(["min", "max", "count"])
@@ -3939,6 +3990,8 @@ def main(argv=None):
             add("confirm", "ledger_noterm", n=f"{lst['no_term']:,}")
         if lst["checked"]:
             add("fyi" if lst["match"] >= 0.7 else "confirm", "ledger_check", pct=f"{100 * lst['match']:.0f}%", n=f"{lst['checked']:,}")
+    if level == "full" and wo_only_ids:
+        rp = pd.concat([rp, wo_rows(lo[lo["loan_id"].isin(wo_only_ids)], a.writeoff_dpd)], ignore_index=True)
     if level in ("full", "ledger"):
         perf = build_performance(lo, rp, as_of, last_ord, a.writeoff_dpd)
         if sn is not None and len(sn):
