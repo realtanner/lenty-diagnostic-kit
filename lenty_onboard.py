@@ -182,6 +182,10 @@ M.update({
                "'{col}' in {file} is not the loan number but the internal key in the loans file's '{kcol}' column ({pct} match); rows were linked to the loan number '{lid}' through it. Please confirm."),
  "tx_types": ("{file} 里是全部交易（「{col}」列：{types}）。只把收款算作还款（{kept}）；其余 {n} 行（放款、计息、费用等）没有算进去，{m} 行冲正/调整按负数和当天的收款相抵。请确认这些类型的含义。",
               "{file} holds every kind of transaction (column '{col}': {types}). Only repayments were counted ({kept}); the other {n} rows (disbursements, interest or fee postings and the like) were left out, and {m} adjustments or reversals were netted against that day's repayments. Please confirm what these types mean."),
+ "dates_from_ledger": ("还款计划里有 {n} 期有实还金额但没有还款日期（部分还款），按收款流水补了日期：收款先还最早的一期，累计收款够数的那天算这期的还款日。",
+                       "{n} installments in the schedule show an amount paid but no payment date (part payments); their dates were taken from the payments file, applying collections to the oldest installment first: an installment counts as paid on the day the loan's running collections cover it."),
+ "reversed_rows": ("「{col}」标为已冲正的 {n} 行没有算进去（原交易和冲正记录都不计）。",
+                   "{n} rows marked as reversed in '{col}' were left out (neither the original nor the reversal counts)."),
  "rekening_id": ("{file} 里的「{col}」按贷款账号（koperasi 常见叫法）读成贷款编号，没有当成个人信息丢弃。如果它其实是借款人的银行账号，请告诉我们。",
                  "In {file}, '{col}' was read as the loan account number (the usual koperasi name) and used as the loan ID, not dropped as personal data. If it is the borrower's bank account instead, tell us."),
  "context_map": ("{file} 是收款记录（有付款日期、没有应还日期），所以这些列按「实收」读：{pairs}。", "{file} is a payment record (payment dates, no due dates), so these columns were read as amounts paid: {pairs}."),
@@ -403,6 +407,8 @@ M_ID = {
  "id_by_values": "{file} tidak punya kolom ID pinjaman yang jelas; '{col}' diambil sebagai ID pinjaman karena {pct} nilainya cocok dengan file pinjaman.",
  "id_by_key": "'{col}' di {file} bukan nomor pinjaman, melainkan kode internal di kolom '{kcol}' pada file pinjaman ({pct} cocok); baris-barisnya dihubungkan ke nomor pinjaman '{lid}' melalui kode itu. Mohon konfirmasi.",
  "tx_types": "{file} berisi semua jenis transaksi (kolom '{col}': {types}). Hanya pembayaran yang dihitung sebagai angsuran ({kept}); {n} baris lainnya (pencairan, pembebanan bunga atau biaya, dan sejenisnya) tidak dihitung, dan {m} penyesuaian atau pembatalan dikurangkan dari pembayaran pada hari yang sama. Mohon konfirmasi arti jenis-jenis ini.",
+ "dates_from_ledger": "{n} cicilan di jadwal angsuran menunjukkan jumlah dibayar tanpa tanggal bayar (pembayaran sebagian); tanggalnya diambil dari file pembayaran, dengan pembayaran dialokasikan ke cicilan tertua lebih dulu: cicilan dianggap dibayar pada hari akumulasi pembayaran pinjaman itu menutupinya.",
+ "reversed_rows": "{n} baris yang ditandai dibatalkan di kolom '{col}' tidak dihitung (transaksi asli maupun pembatalannya tidak dihitung).",
  "fuzzy_map": "Kolom berikut di {file} dicocokkan berdasarkan nama yang mirip; mohon periksa: {pairs}.",
  "loans_missing": "Tabel pinjaman tidak ditemukan (satu baris per pinjaman: ID pinjaman, tanggal pencairan, nominal). {detail}",
  "no_history": ("Kami punya data pinjaman tetapi tidak ada riwayat angsuran maupun status pinjaman terkini, jadi keterlambatan tidak bisa diukur. Salah satu dari dua ini sudah cukup untuk mulai:\n"
@@ -751,10 +757,25 @@ ZH_RE = re.compile("|".join(re.escape(k) for k, _ in sorted(ZH, key=lambda x: -l
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
 
+# last parts of an API field path that only say which amount it is (core-banking installment exports)
+API_LAST = {"expected": "expected", "paid": "paid", "due": "outstanding", "reduced": "reduced", "outstanding": "outstanding"}
+
+
+def is_api_amount(c):
+    """An API path that ends in which amount it is ("fee.amount.expected", "principal.amount.due"): read by exact name only;
+    by similar words an installment's fee or what is left unpaid on it would pass for the loan amount or a payment."""
+    p = str(c).strip().split(".")
+    return len(p) >= 2 and p[-1] in API_LAST and bool(re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)+", str(c).strip()))
+
+
 def norm(s):
     s = str(s).strip()
     if re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)+", s):      # an API field path: "disbursementDetails.disbursementDate"
-        s = s.rsplit(".", 1)[1]                                   # is read by its last part
+        p = s.split(".")                                          # is read by its last part, unless that part only says which
+        if p[-1] in API_LAST and len(p) >= 2:                     # amount it is: "principal.amount.expected" -> principal_amount_expected,
+            s = "_".join(p[-3:-1] + [API_LAST[p[-1]]])            # and an installment's ".due" is what is still unpaid on it
+        else:
+            s = p[-1]
     s = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", s)                    # camelCase API names: loanAmount -> loan_amount
     s = unicodedata.normalize("NFKD", s.lower())
     if CJK_RE.search(s):
@@ -1240,8 +1261,41 @@ def is_row_number(series, header=""):
     x = v.astype(float).astype(int).reset_index(drop=True)
     return x.iloc[0] in (0, 1) and (x.diff().dropna() == 1).mean() >= 0.95
 
+# flag values that mean yes (a reversed / voided transaction)
+TRUE_FLAGS = {"1", "1.0", "true", "t", "y", "yes", "ya", "oo"}
+# Apache Fineract / Mifos X LoanTransactionType codes (m_loan_transaction.transaction_type_enum)
+FINERACT_TX = {"1": "disbursement", "2": "repayment", "3": "contra", "4": "waive interest", "5": "repayment at disbursement",
+               "6": "write off", "7": "marked for rescheduling", "8": "recovery repayment", "9": "waive charges", "10": "accrual",
+               "12": "initiate transfer", "13": "approve transfer", "14": "withdraw transfer", "15": "reject transfer",
+               "16": "refund", "17": "charge payment", "18": "refund for active loan", "19": "income posting",
+               "20": "credit balance refund", "21": "merchant issued refund", "22": "payout refund", "23": "goodwill credit",
+               "24": "charge refund", "25": "chargeback", "26": "charge adjustment", "27": "charge off", "28": "down payment",
+               "29": "reage", "30": "reamortize", "31": "interest payment waiver", "32": "accrual activity",
+               "33": "interest refund", "34": "accrual adjustment"}
+
 # koperasi and bank exports call the loan account "No. Rekening"; with bank words it is the borrower's bank account
 REKENING_HDR = re.compile(r"^(no_|nomor_|nmr_)?(rek|rekening|norek)(_pinjaman|_kredit|_pembiayaan)?$")
+
+def dates_from_payments(rp, led, nd):
+    """Payment dates for schedule rows that show an amount paid but no date (nd), from a payments table of the same loans:
+    collections are applied oldest installment first, and an installment counts as paid on the day the loan's running
+    collections first cover its running amount paid. Returns dates indexed like rp[nd] (NaT where the payments fall short)."""
+    loans_ = set(rp.loc[nd, "loan_id"])
+    r = rp[rp["loan_id"].isin(loans_)].sort_values(["loan_id", "installment_number"])
+    paid = r["paid_principal"].fillna(0) + (r["paid_interest"].fillna(0) if "paid_interest" in r else 0)
+    r = r.assign(cum_=paid.groupby(r["loan_id"]).cumsum(), paid_=paid)
+    p = led[led["loan_id"].isin(loans_) & (led["amount"] > 0)].sort_values(["loan_id", "payment_date"])
+    p = p.assign(cum_=p.groupby("loan_id")["amount"].cumsum())
+    out = pd.Series(pd.NaT, index=rp.index[nd], dtype="datetime64[ns]")
+    by = dict(tuple(p.groupby("loan_id")))
+    for i in out.index:
+        q_ = by.get(r.at[i, "loan_id"])
+        if q_ is None:
+            continue
+        hit = q_[q_["cum_"] >= r.at[i, "cum_"] - (0.005 * r.at[i, "paid_"] + 1)]
+        if len(hit):
+            out[i] = hit["payment_date"].iloc[0]
+    return out
 
 def type_ok(series, fld):
     v = nonblank(series).head(400)
@@ -1253,7 +1307,7 @@ def type_ok(series, fld):
             return fld["field"] == "payment_date"
         s = parse_dates(real)[0]
         return s.notna().mean() >= 0.6
-    if fld["type"] == "number" and fld["field"] != "is_written_off":
+    if fld["type"] == "number" and fld["field"] not in ("is_written_off", "is_reversed"):
         s = parse_numbers(v, NUM_KIND.get(fld["field"], "amount"))[0]
         if s.notna().mean() < 0.8:
             return False
@@ -1268,6 +1322,10 @@ def type_ok(series, fld):
         return True
     if fld["field"] == "currency":
         return v.astype(str).str.strip().str.fullmatch(r"(?i)[a-z]{3}|rp|rm|₱|\$|php|idr|myr").mean() >= 0.8
+    if fld["field"] == "is_reversed":
+        return v.astype(str).str.strip().str.lower().isin(TRUE_FLAGS | {"0", "0.0", "false", "f", "n", "no", "tidak", "hindi"}).mean() >= 0.95
+    if fld["field"] == "transaction_type" and norm(str(series.name)).endswith("enum"):   # Fineract type codes
+        return v.astype(str).str.strip().str.fullmatch(r"\d{1,2}").mean() >= 0.95
     if fld["field"] == "transaction_type":   # words like REPAYMENT / Disbursement, not a transaction number
         return v.astype(str).str.strip().str.fullmatch(r"[^\W\d]+([ _\-/.()&]+[^\W\d]+)*[ .()]*").mean() >= 0.8
     if fld["field"] in ("customer_id", "loan_id"):
@@ -1596,7 +1654,7 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
         if fld["field"] in mapping or fld["level"] == "never":
             continue
         for c in cols:
-            if c in used or c in pii_cols:
+            if c in used or c in pii_cols or is_api_amount(c):
                 continue
             s = field_score(c, fld)
             if fld["field"] == "loan_term" and "installment" in canon_tokens(c) and "origination_date" not in mapping:
@@ -1609,8 +1667,8 @@ def map_table(df, fields, override, pii_aliases=frozenset()):
             continue          # ("Amaun Diterima" in a payment record is not it); paid to date / last payment: by name only
         if f in mapping or c in used or not type_ok(df[c], byname[f]) or not fuzzy_ok(df[c], f, c):
             continue
-        if f in ("loan_id", "customer_id") and is_row_number(df[c], c):
-            continue
+        if f in ("loan_id", "customer_id", "installment_number") and is_row_number(df[c], c):
+            continue          # a running row number ("No") is not an installment number either
         mapping[f], how[f], score[f] = c, "fuzzy", round(s, 2)
         used.add(c)
     # "No. Rekening" with no other loan ID in the table: the loan account number, not personal data
@@ -3000,6 +3058,12 @@ def main(argv=None):
         for f, g in (("paid_to_date", "paid_amount"), ("last_payment_date", "payment_date")):
             if f in t["map"] and ("loans" not in t["groups"] or "repayments" in t["groups"]):   # on payment rows: that row's amount paid / date
                 c = t["map"].pop(f); how_ = t["how"].pop(f, None); sc_ = t["score"].pop(f, None)
+                if g == "payment_date" and g in t["map"] and "due_date" in t["map"]:
+                    # an installment row with both "repaidDate" (set once it is paid in full) and "lastPaidDate": the
+                    # last payment date also dates a part payment, so it is the one to use
+                    old_ = t["map"].pop(g); t["how"].pop(g, None); t["score"].pop(g, None)
+                    if old_ not in t["unused"]:
+                        t["unused"].append(old_)
                 if g not in t["map"]:
                     t["map"][g], t["how"][g], t["score"][g] = c, how_, sc_
                 elif c not in t["map"].values() and c not in t["unused"]:
@@ -3101,7 +3165,7 @@ def main(argv=None):
         d["_tbl"] = t["name"]
         d["_sdate"] = t["sdate"]
         return d
-    led_f = ["loan_id", "payment_date", "paid_amount", "paid_principal", "paid_interest", "late_fee_paid", "installment_number", "transaction_type"]
+    led_f = ["loan_id", "payment_date", "paid_amount", "paid_principal", "paid_interest", "late_fee_paid", "installment_number", "transaction_type", "is_reversed"]
     parts = {"loans": [], "repayments": [], "monthly_snapshot": [], "ledger": []}
     for t in tables:
         if "loan_id" not in t["map"]:
@@ -3347,7 +3411,9 @@ def main(argv=None):
                                "paid_principal", "paid_interest", "origination_date", "pay_ok"])
     sn = None
     led = None
-    if level == "ledger":
+    # a payments table next to a schedule (Fineract: m_loan_repayment_schedule + m_loan_transaction) dates the installments
+    # the schedule shows as partly paid but leaves undated
+    if level == "ledger" or (level == "full" and raw["ledger"] is not None):
         G = "ledger"
         led = pd.DataFrame({"loan_id": col(G, "loan_id").astype(str).str.strip()})
         led["payment_date"], _ = dates(G, "payment_date")
@@ -3373,23 +3439,38 @@ def main(argv=None):
                         add("fyi", "fee_in_amount", col=origcol.get("paid_amount", "paid_amount"),
                             fee=origcol.get("late_fee_paid", "late_fee_paid"), pct=f"{net_hit:.0%}")
         led["amount"] = amt.fillna(pi if not isinstance(pi, int) else 0.0) * a.amount_scale
+        # a reversed / voided flag (Apache Fineract m_loan_transaction.is_reversed): the original row stays in the table
+        # with the flag set and no negative row is added, so flagged rows are left out
+        rv_ = pd.Series(False, index=led.index)
+        if has(G, "is_reversed"):
+            fl_ = col(G, "is_reversed").fillna("").astype(str).str.strip().str.lower()
+            rv_ = fl_.isin(TRUE_FLAGS)
+            if rv_.all():
+                rv_[:] = False
+            elif rv_.any():
+                add("fyi", "reversed_rows", col=origcol.get("is_reversed", "is_reversed"), n=f"{int(rv_.sum()):,}")
         if has(G, "transaction_type"):
             # a ledger of every transaction (core-banking exports): count repayments, net reversals, drop the rest
             tt_raw = col(G, "transaction_type").fillna("").astype(str).str.strip()
+            if norm(origcol.get("transaction_type", "")).endswith("enum") and tt_raw[tt_raw != ""].str.fullmatch(r"\d+").all():
+                # Apache Fineract / Mifos X stores the type as a code (m_loan_transaction.transaction_type_enum)
+                tt_raw = tt_raw.map(lambda v: f"{v} {FINERACT_TX[v]}" if v in FINERACT_TX else v)
             tt = tt_raw.str.lower().str.replace(r"[_\-./]+", " ", regex=True)
             rev_ = tt.str.contains(r"adjust|revers|refund|cancel|void|batal|koreksi|correction|pembatalan")
             pay_ = tt.str.contains(r"repay|payment|collect|receipt|pembayaran|bayar|angsuran|setoran|ansuran|bayaran|hulog|bayad|pelunasan") & \
                 ~rev_ & ~tt.str.contains(r"disburs|applied|accru|charge|posting|write ?off|pencairan|cair")
-            other_ = ~pay_ & ~rev_ & (tt != "")
+            pay_, rev_ = pay_ & ~rv_, rev_ & ~rv_
+            other_ = ~pay_ & ~rev_ & (tt != "") & ~rv_
             if pay_.mean() >= 0.2 and other_.any():
                 for c_ in ("amount", "pp_", "pi_"):
                     if c_ in led:
                         led.loc[rev_, c_] = -led.loc[rev_, c_].abs()
-                types_ = ("、" if L == "zh" else ", ").join(f"{k} {v:,}" for k, v in tt_raw[tt_raw != ""].value_counts().head(6).items())
+                types_ = ("、" if L == "zh" else ", ").join(f"{k} {v:,}" for k, v in tt_raw[(tt_raw != "") & ~rv_].value_counts().head(6).items())
                 add("confirm", "tx_types", file=tables_label(raw[G]["_tbl"], L) if "_tbl" in raw[G].columns else G,
                     col=origcol.get("transaction_type", "transaction_type"), types=types_, kept=f"{int(pay_.sum()):,}",
                     n=f"{int(other_.sum()):,}", m=f"{int(rev_.sum()):,}")
                 led = led[pay_ | rev_]
+        led = led[~rv_.reindex(led.index, fill_value=False)]
         if has(G, "installment_number"):
             led["inst_"] = parse_numbers(col(G, "installment_number"), "count")[0]
         led = led[led["payment_date"].notna()]
@@ -3572,6 +3653,12 @@ def main(argv=None):
         dbo = (rp["due_date"] < rp["origination_date"]).sum()
         if dbo:
             add("confirm", "due_before_orig", n=f"{dbo:,}")
+        nd_ = rp["payment_date"].isna() & (rp["paid_principal"] > 0.01)
+        if nd_.any() and led is not None and len(led):
+            got_ = dates_from_payments(rp, led, nd_)
+            if got_.notna().any():
+                rp.loc[got_.index, "payment_date"] = got_
+                add("fyi", "dates_from_ledger", n=f"{int(got_.notna().sum()):,}")
         has_date = rp["payment_date"].notna()
         after = has_date & (rp["payment_date"] > as_of)
         if after.any():
