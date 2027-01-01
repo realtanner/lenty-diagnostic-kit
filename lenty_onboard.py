@@ -94,6 +94,9 @@ M = {
  "no_orig_date": ("贷款清单有 {n} 笔没有放款日期（「{col}」为空）{vals}，看起来是没有放款的申请（待审批、被拒、撤回），已排除。如果它们其实放了款，请补上放款日期。",
                   "{n} rows in the loan list have no disbursement date ('{col}' is blank){vals}; they look like applications that were never disbursed (pending, rejected or withdrawn) and were left out. If they were disbursed, please add the date."),
  "no_orig_vals": ("，状态多为{vals}", ", mostly with status {vals}"),
+ "restructured": ("{n} 笔贷款是展期、重组或借新还旧后用新编号记的（「{col}」写着原贷款编号，涉及 {m} 笔原贷款）。它们和原贷款算成一笔：用原贷款的放款月份和金额，新的还款计划接在后面，不算新放款；原贷款到新贷款开始那天还没还的期数，逾期算到那天为止，之后由新计划代替。",
+                   "{n} loans are restructured, rescheduled or refinanced loans booked under a new number ('{col}' gives the old loan's number; {m} old loans). Each is counted with its old loan: the old loan's disbursement month and amount, with the new schedule following on, not as a new disbursement; the old loan's installments still unpaid when the new loan starts count as overdue until that day and are then replaced by the new schedule."),
+ "cancelled_rows": ("还款表里有 {n} 期标为作废或已取消、也没还过钱，已经不用还，没有算逾期。", "{n} installments are marked cancelled and were never paid; they are no longer owed and were left out of the overdue counts."),
  "wo_register": ("{file} 是核销清单：{n} 笔贷款的核销日期和金额已接回放款表{out}。",
                  "{file} is a write-off register: the write-off dates and amounts of {n} loans were put onto the loan list{out}."),
  "wo_register_out": ("；另有 {m} 笔不在放款表里（没有放款日期和金额），没有算进去", "; {m} more are not in the loan list (no disbursement date or amount) and were left out"),
@@ -369,6 +372,8 @@ M_ID = {
  "orphan_rep": "{n} pinjaman di file angsuran tidak ada di file pinjaman; diabaikan.",
  "no_orig_date": "{n} baris di daftar pinjaman tidak punya tanggal pencairan ('{col}' kosong){vals}; tampaknya ini pengajuan yang tidak pernah dicairkan (menunggu persetujuan, ditolak atau dibatalkan) dan tidak dihitung. Jika sebenarnya sudah dicairkan, mohon lengkapi tanggalnya.",
  "no_orig_vals": ", sebagian besar berstatus {vals}",
+ "restructured": "{n} pinjaman adalah pinjaman yang direstrukturisasi, dijadwal ulang, atau dibiayai ulang dengan nomor baru ('{col}' berisi nomor pinjaman asal; {m} pinjaman asal). Masing-masing dihitung bersama pinjaman asalnya: bulan dan nilai pencairan pinjaman asal, dengan jadwal baru menyambung di belakangnya, bukan sebagai pencairan baru; angsuran pinjaman asal yang belum dibayar saat pinjaman baru dimulai dihitung menunggak sampai hari itu, lalu digantikan jadwal baru.",
+ "cancelled_rows": "{n} angsuran ditandai batal dan tidak pernah dibayar; angsuran ini tidak lagi terutang dan tidak dihitung sebagai tunggakan.",
  "wo_register": "{file} adalah daftar hapus buku: tanggal dan nilai hapus buku {n} pinjaman dipasangkan ke daftar pinjaman{out}.",
  "wo_register_out": "; {m} lainnya tidak ada di daftar pinjaman (tanpa tanggal dan nilai pencairan) dan tidak dihitung",
  "wo_only": "{n} pinjaman yang sudah dihapus buku tidak punya baris angsuran (kemungkinan dipindahkan dari sistem saat dihapus buku). Pinjaman ini dihitung menunggak sejak {d} hari sebelum tanggal hapus bukunya dan dihapus buku pada tanggal itu; pokok yang sudah dibayar sebelumnya = nilai pinjaman dikurangi pokok yang dihapus buku, atau nol jika nilainya tidak ada. FPD dan bunga pinjaman ini tidak bisa diukur.",
@@ -672,6 +677,10 @@ STATUS_WORDS = [  # (pattern, bucket) checked in order; bucket 99 = paid off, -7
      r"\bdefault(ed)?\b|in ?default|gagal bayar|wanprestasi|missed repayment|past maturity|"
      r"tindakan|undang|mahkamah|legal|litigation|court|saman|demand letter|\blod\b|kasong|collection agency", -1),
 ]
+# an installment row that is no longer owed: cancelled, or replaced by a restructure / reschedule
+REPLACED_RE = re.compile(r"\bbatal|dibatalkan|cancel|\bvoid|annul|replaced|diganti|restruktur|restructur|reschedul|"
+                       r"penjadwalan ulang|作废|取消|撤销|已重组|已展期", re.I)
+RESTRUCT_RE = re.compile(r"restruktur|restructur|reschedul|penjadwalan ulang|展期|重组|重整", re.I)   # a label on a loan, not how late it is
 PII_TOKENS |= {"pangalan", "tirahan", "telepono", "selpon", "cellphone", "cp", "contact", "kaarawan", "sss", "umid", "philhealth",
                "pagibig", "gsis", "tin", "nric", "kp", "surname", "firstname", "lastname", "middle", "apelyido", "spouse", "asawa",
                "employer", "majikan", "facebook", "fb", "selfie", "photo", "foto", "gambar", "ktp", "kk", "whatsapp", "wa"}
@@ -2001,6 +2010,9 @@ def build_performance(lo, rp, as_of, last_ord, writeoff_dpd, tol=0.01):
     settled = ins["pay_ok"] & (ins["paid_principal"] >= ins["due_principal"] - tol)
     start = mord(ins["due_date"]).astype("int64").values
     end = np.where(settled, mord(ins["payment_date"]).fillna(last_ord + 1).values, last_ord + 1)
+    if "_closed" in ins:   # replaced by a restructure: overdue until the new loan starts, then ended (restructured loans)
+        cl_ = ins["_closed"].notna().values
+        end = np.where(cl_, mord(ins["_closed"]).fillna(last_ord + 1).values, end)
     end = np.minimum(end.astype("int64"), last_ord + 1)
     k = np.clip(end - start, 0, None)
     if k.sum() > 0:
@@ -3623,6 +3635,7 @@ def main(argv=None):
                        freq=jn([f"{FREQ_ZH.get(k, k) if L == 'zh' else k} {v:.0%}" for k, v in fc.head(3).items()])))
     lo["writeoff_date"] = dates("loans", "writeoff_date")[0] if has("loans", "writeoff_date") else pd.NaT
     lo["writeoff_amount"] = nums("loans", "writeoff_amount") * a.amount_scale if has("loans", "writeoff_amount") else np.nan
+    lo["parent_loan_id"] = col("loans", "parent_loan_id").astype(str).str.strip() if has("loans", "parent_loan_id") else ""
     if raw.get("writeoffs") is not None:
         # a write-off register apart from the loan list: its dates and amounts go onto the loans it names
         W = "writeoffs"
@@ -3758,6 +3771,7 @@ def main(argv=None):
             rp["due_principal"] = nums(R, "due_principal", 0.0) * a.amount_scale
             rp["due_interest"] = nums(R, "due_interest", 0.0) * a.amount_scale
         rp["payment_date"], ph_vals = dates(R, "payment_date")
+        rp["_cancel"] = col(R, "status").fillna("").astype(str).str.contains(REPLACED_RE) if has(R, "status") else False
         # one installment paid in several rows (same loan and installment, the same amounts due, one row per part payment):
         # the parts are added up, and the installment counts as paid on the date the parts reach what was due
         k_ = ["loan_id", "installment_number"]
@@ -3783,7 +3797,7 @@ def main(argv=None):
                 reach = many.loc[cum >= 0.99 * due_tot - 1].groupby(k_)["payment_date"].min()
                 agg = many.groupby(k_, as_index=False).agg(due_date=("due_date", "first"), due_principal=("due_principal", "first"),
                                                           due_interest=("due_interest", "first"), payment_date=("payment_date", "max"),
-                                                          _row=("_row", "first"),
+                                                          _row=("_row", "first"), _cancel=("_cancel", "max"),
                                                           **{c: (c, "sum") for c in ("_tot", "_pi", "_pp") if c in many})
                 agg["payment_date"] = agg.set_index(k_).index.map(reach).where(agg.set_index(k_).index.isin(reach.index), agg["payment_date"].values)
                 agg["payment_date"] = pd.to_datetime(agg["payment_date"])
@@ -3831,6 +3845,7 @@ def main(argv=None):
             sd = sd.fillna(sname); how_sd = how_sd or "snap_dates_sheet"
         sn["snapshot_date"] = sd
         sn["_how"] = how_sd or "snap_dates_asof"
+        sn["_rs"] = col(S, "status").fillna("").astype(str).str.contains(RESTRUCT_RE).values if has(S, "status") else False   # "restructured": a label, not how late
         sn["dpd"] = nums(S, "dpd") if has(S, "dpd") else np.nan
         if not has(S, "dpd") and has(S, "arrears_months"):
             am = nums(S, "arrears_months")
@@ -3933,6 +3948,50 @@ def main(argv=None):
                 frame["loan_id"] = frame["loan_id"].map(lambda x: mp_.get(x, x))
                 add("confirm", "ids_aligned", file=nm, n=f"{len(mp_):,}", how=how_,
                     ex=f"{next(iter(mp_))} → {mp_[next(iter(mp_))]}")
+    if level == "full":
+        # ---- a restructured / rescheduled loan booked under a new number that names the old one: counted with the old loan
+        # (its vintage and amount; the new installments follow on), not as a new disbursement. The old loan's installments
+        # not paid by the day the new loan starts were replaced by it: they stay overdue until that day, then end.
+        par = lo.set_index("loan_id")["parent_loan_id"]
+        par = par[par.ne("") & par.ne("nan") & par.isin(set(lo["loan_id"])) & (par.values != par.index.values)]
+        par = par[~par.index.duplicated()]
+        close_at = pd.Series(dtype="datetime64[ns]")
+        if len(par):
+            root = {}
+            for c_ in par.index:
+                r_, seen_ = c_, set()
+                while r_ in par.index and r_ not in seen_:
+                    seen_.add(r_); r_ = par[r_]
+                root[c_] = r_
+            odate = lo.drop_duplicates("loan_id").set_index("loan_id")["origination_date"]
+            close_at = pd.Series({c_: odate[c_] for c_ in par.index}).groupby(par).min()   # old loan -> day its replacement starts
+            tol_ = 0.01
+            oc = rp["loan_id"].map(close_at)
+            done_ = rp["payment_date"].notna() & (rp["payment_date"] <= oc) & (rp["paid_principal"] >= rp["due_principal"] - tol_) \
+                if "paid_principal" in rp else rp["payment_date"].notna() & (rp["payment_date"] <= oc)
+            shut = oc.notna() & ~done_
+            rp["_closed"] = oc.where(shut)
+            rp.loc[shut, "due_principal"] = rp.loc[shut, "paid_principal"].where(rp.loc[shut, "payment_date"] <= oc[shut], 0.0)
+            rp.loc[shut & ~(rp["payment_date"] <= oc), ["paid_principal", "paid_interest"]] = 0.0
+            # number the new loan's installments after the old one's, in the order the loans started
+            kids = pd.DataFrame({"kid": list(root), "root": [root[k] for k in root], "d": [odate[k] for k in root]}).sort_values("d")
+            nmax = rp.groupby("loan_id")["installment_number"].max()
+            off, run_ = {}, {}
+            for k in kids.itertuples(index=False):
+                base = run_.get(k.root, nmax.get(k.root, 0))
+                off[k.kid] = base
+                run_[k.root] = base + nmax.get(k.kid, 0)
+            km = rp["loan_id"].isin(root)
+            rp.loc[km, "installment_number"] = rp.loc[km, "installment_number"] + rp.loc[km, "loan_id"].map(off)
+            rp.loc[km, "loan_id"] = rp.loc[km, "loan_id"].map(root)
+            lo = lo[~lo["loan_id"].isin(root)].reset_index(drop=True)
+            add("fyi", "restructured", n=f"{len(root):,}", col=origcol.get("parent_loan_id", "parent_loan_id"), m=f"{len(close_at):,}")
+        # a cancelled installment on any other loan is not owed (a cancelled one that was paid stays)
+        cx = rp["_cancel"].astype(bool) & ~rp["loan_id"].isin(close_at.index) & ~(rp["paid_principal"] > 0.01)
+        if cx.any():
+            add("fyi", "cancelled_rows", n=f"{int(cx.sum()):,}")
+            rp = rp[~cx]
+        rp = rp.drop(columns=["_cancel"])
     ids = set(lo["loan_id"])
     if level == "full":
         # ---- link checks
@@ -4249,7 +4308,8 @@ def main(argv=None):
     if level in ("full", "ledger"):
         perf = build_performance(lo, rp, as_of, last_ord, a.writeoff_dpd)
         if sn is not None and len(sn):
-            ss = sn.assign(ord=mord(sn["snapshot_date"].fillna(as_of)).astype("int64")).merge(lo[["loan_id", "orig_ord"]], on="loan_id")
+            ss = sn[~sn["_rs"].astype(bool)] if "_rs" in sn else sn
+            ss = ss.assign(ord=mord(ss["snapshot_date"].fillna(as_of)).astype("int64")).merge(lo[["loan_id", "orig_ord"]], on="loan_id")
             ss["months_on_book"] = ss["ord"] - ss["orig_ord"]
             ss["current_dpd_bucket"] = np.where((ss["bal"].fillna(1) <= 0.01) & ~ss["wo"], 99, ss["bucket"])
             cmp_ = perf.merge(ss[["loan_id", "months_on_book", "bal", "current_dpd_bucket"]],

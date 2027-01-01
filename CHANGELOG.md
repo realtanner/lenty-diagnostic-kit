@@ -2,6 +2,10 @@
 
 What changed in each version of the Lenty self-serve diagnostic kit. Each version is a git tag and a GitHub release with the same notes. To check that your copy matches a version, see "Version and checksums" in the README.
 
+## v0.1.9 (unreleased)
+
+- Restructured, rescheduled or refinanced loans booked under a new number that gives the old loan's number ("restructured_from", "No. Pinjaman Asal", "原借据号"): the new loan is counted with the old one (the old loan's disbursement month and amount, the new schedule following on), not as a new disbursement; the old loan's installments still unpaid when the new loan starts count as overdue until that day. Installments marked cancelled and never paid are no longer counted as overdue, and a "restructured" status in a month-end file is not read as how late the loan is.
+
 ## v0.1.8 (2027-01-01)
 
 - Amount units written only in the column name: 万元 (×10,000), 千元, 百万, 亿, Rp juta, Rp ribu, RM'000, "in thousands", libo / milyon are converted, for loan-level files and summary tables; one point in section 2 lists every converted column. A unit in brackets no longer stops the column being recognised ("principal (Rp juta)" is the loan amount). check_columns and the header check page say when a column will be converted.
