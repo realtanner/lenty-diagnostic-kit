@@ -94,6 +94,9 @@ M = {
  "no_orig_date": ("贷款清单有 {n} 笔没有放款日期（「{col}」为空）{vals}，看起来是没有放款的申请（待审批、被拒、撤回），已排除。如果它们其实放了款，请补上放款日期。",
                   "{n} rows in the loan list have no disbursement date ('{col}' is blank){vals}; they look like applications that were never disbursed (pending, rejected or withdrawn) and were left out. If they were disbursed, please add the date."),
  "no_orig_vals": ("，状态多为{vals}", ", mostly with status {vals}"),
+ "asof_how_rp": ("取还款表里最晚的还款日期", "the repayment file's latest payment date"),
+ "cutoff_mismatch": ("两份表的截止日不一样：还款表最晚的还款在 {rp}，放款表最晚的放款在 {lo}，看起来还款表导出得更早。为了不把还没记进还款表的还款当成逾期，数据截止日取 {rp}，月度表做到 {e}；{rp} 之后放款的 {n} 笔贷款没有算进去。如果还款表其实就是最新的，请告诉我们准确的截止日（--as-of）。",
+                     "The two files end on different dates: the latest payment in the repayment file is on {rp}, the latest disbursement in the loan list on {lo}, so the repayment file looks older. So that payments not yet in it are not read as missed, the data date is taken as {rp} and the monthly table runs to {e}; the {n} loans disbursed after {rp} were left out. If the repayment file is in fact up to date, please give the exact data date (--as-of)."),
  "wo_register": ("{file} 是核销清单：{n} 笔贷款的核销日期和金额已接回放款表{out}。",
                  "{file} is a write-off register: the write-off dates and amounts of {n} loans were put onto the loan list{out}."),
  "wo_register_out": ("；另有 {m} 笔不在放款表里（没有放款日期和金额），没有算进去", "; {m} more are not in the loan list (no disbursement date or amount) and were left out"),
@@ -355,6 +358,8 @@ M_ID = {
  "orphan_rep": "{n} pinjaman di file angsuran tidak ada di file pinjaman; diabaikan.",
  "no_orig_date": "{n} baris di daftar pinjaman tidak punya tanggal pencairan ('{col}' kosong){vals}; tampaknya ini pengajuan yang tidak pernah dicairkan (menunggu persetujuan, ditolak atau dibatalkan) dan tidak dihitung. Jika sebenarnya sudah dicairkan, mohon lengkapi tanggalnya.",
  "no_orig_vals": ", sebagian besar berstatus {vals}",
+ "asof_how_rp": "tanggal pembayaran terakhir di file angsuran",
+ "cutoff_mismatch": "Kedua file berakhir pada tanggal yang berbeda: pembayaran terakhir di file angsuran pada {rp}, pencairan terakhir di daftar pinjaman pada {lo}, jadi file angsuran tampaknya diekspor lebih awal. Agar pembayaran yang belum tercatat tidak terbaca sebagai tunggakan, tanggal data diambil {rp} dan tabel bulanan sampai {e}; {n} pinjaman yang dicairkan setelah {rp} tidak dihitung. Jika file angsuran sebenarnya sudah terbaru, mohon berikan tanggal data yang tepat (--as-of).",
  "wo_register": "{file} adalah daftar hapus buku: tanggal dan nilai hapus buku {n} pinjaman dipasangkan ke daftar pinjaman{out}.",
  "wo_register_out": "; {m} lainnya tidak ada di daftar pinjaman (tanpa tanggal dan nilai pencairan) dan tidak dihitung",
  "wo_only": "{n} pinjaman yang sudah dihapus buku tidak punya baris angsuran (kemungkinan dipindahkan dari sistem saat dihapus buku). Pinjaman ini dihitung menunggak sejak {d} hari sebelum tanggal hapus bukunya dan dihapus buku pada tanggal itu; pokok yang sudah dibayar sebelumnya = nilai pinjaman dikurangi pokok yang dihapus buku, atau nol jika nilainya tidak ada. FPD dan bunga pinjaman ini tidak bisa diukur.",
@@ -3651,6 +3656,7 @@ def main(argv=None):
             return finish(a, out, L, issues, notes, mapping_rows, None, ready=False)
 
     # ---- as-of date
+    asof_guessed = False
     if a.as_of:
         as_of, how = pd.Timestamp(a.as_of), ("--as-of" if L == "en" else "命令行指定")
     elif level == "full" and has("repayments", "as_of_date"):
@@ -3664,6 +3670,7 @@ def main(argv=None):
                 ([lo["ll_lastpay"].max()] if level == "snapshots" and sn["_est"].any() and lo["ll_lastpay"].notna().any() else [])
         as_of = max(c for c in cands if pd.notna(c))
         how = "latest date in the data" if L == "en" else "取数据里最晚的日期"
+        asof_guessed = True
         add("confirm", "asof_guess")
     if level == "snapshots":
         sn["snapshot_date"] = sn["snapshot_date"].fillna(as_of)
@@ -3693,6 +3700,21 @@ def main(argv=None):
             add("fyi", "orphan_rep", n=f"{rp.loc[orphan, 'loan_id'].nunique():,}")
         rp = rp[~orphan]
         has_rep = lo["loan_id"].isin(set(rp["loan_id"]))
+        # the repayment file exported days before the loan list: the newest loans are not in it yet, and payments made after
+        # its export are missing. Seen as: its last payment date well before the last disbursement, and the loans with no
+        # repayment rows (nearly all) disbursed after it. The data date becomes the repayment file's last payment date.
+        rp_last, lo_last = rp["payment_date"].max(), lo["origination_date"].max()
+        if asof_guessed and pd.notna(rp_last) and pd.notna(lo_last) and (lo_last - rp_last).days >= 3 and (~has_rep).any():
+            after_ = lo["origination_date"] > rp_last.normalize()
+            if (after_ & ~has_rep).sum() >= 0.8 * (~has_rep).sum():
+                as_of = rp_last.normalize()
+                ao = as_of.to_period("M")
+                last_ord = int(ao.ordinal) if as_of == ao.to_timestamp(how="end").normalize() else int(ao.ordinal) - 1
+                notes[0] = T("asof", L, d=as_of.strftime("%Y-%m-%d"), how=T("asof_how_rp", L), e=month_end([last_ord])[0].strftime("%Y-%m-%d"))
+                add("confirm", "cutoff_mismatch", rp=as_of.strftime("%Y-%m-%d"), lo=lo_last.strftime("%Y-%m-%d"),
+                    n=f"{int(after_.sum()):,}", e=month_end([last_ord])[0].strftime("%Y-%m-%d"))
+                lo = lo[~after_].reset_index(drop=True)
+                has_rep = lo["loan_id"].isin(set(rp["loan_id"]))
         wo_only = ~has_rep & lo["writeoff_date"].notna()    # written-off loans whose schedules left the system with them
         if wo_only.any():
             add("fyi", "wo_only", n=f"{int(wo_only.sum()):,}", d=a.writeoff_dpd)
