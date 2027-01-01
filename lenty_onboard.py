@@ -971,16 +971,20 @@ def name_date(s):
                 return pd.Period(f"{y}-{mo:02d}", "M").to_timestamp(how="end").normalize()
     return None
 
+def header_score(row, fields):
+    """How much a row of cells looks like a header: known column names, plus a little for each filled cell."""
+    cells = [c for c in row if str(c).strip() and not re.fullmatch(r"[\d.,\s/:-]+", str(c).strip())]
+    if len(cells) < 2:
+        return 0.0
+    # an accounting journal's own column names (Account, Debit, Credit) count as known too
+    jr = lambda c: any(rx.search(norm(c)) or rx.search(str(c).strip().lower()) for rx in (JR_ACC, JR_DR, JR_CR))
+    return sum(1 for c in cells if jr(c) or max(field_score(c, f) for f in fields) >= 0.75) + 0.01 * len(cells)
+
 def detect_header(grid, fields, max_rows=30):
     """Index of the header row: the row whose cells look most like known column names."""
     best, best_i = 0.0, 0
     for i in range(min(max_rows, len(grid))):
-        cells = [c for c in grid.iloc[i].tolist() if str(c).strip() and not re.fullmatch(r"[\d.,\s/:-]+", str(c).strip())]
-        if len(cells) < 2:
-            continue
-        # an accounting journal's own column names (Account, Debit, Credit) count as known too
-        jr = lambda c: any(rx.search(norm(c)) or rx.search(str(c).strip().lower()) for rx in (JR_ACC, JR_DR, JR_CR))
-        sc = sum(1 for c in cells if jr(c) or max(field_score(c, f) for f in fields) >= 0.75) + 0.01 * len(cells)
+        sc = header_score(grid.iloc[i].tolist(), fields)
         if sc > best:
             best, best_i = sc, i
     return best_i, best
@@ -994,7 +998,22 @@ def frame_from_grid(grid, fields):
     grid.columns = range(grid.shape[1])
     h, sc = detect_header(grid, fields)
     hdr = grid.iloc[h].tolist()
-    if h > 0:   # two-row header (group titles merged over sub-columns): blanks in the header row take the cell above
+    # a header whose names run over two rows ("Petsa ng" above "Release", "Hulog" above "kada Araw"): the two rows read
+    # together name the columns better than either alone
+    joined = None
+    for i in (h - 1, h):
+        if i < 0 or i + 1 >= len(grid):
+            continue
+        r1, r2 = grid.iloc[i].tolist(), grid.iloc[i + 1].tolist()
+        if sum(1 for x in r1 if x) < 2 or sum(1 for x in r2 if x) < 2 or any(len(re.findall(r"\d", x)) >= 3 for x in r1 + r2):
+            continue       # a title above, a heading (an account title over a block) or data below: not names
+        both = [f"{x} {y}".strip() for x, y in zip(r1, r2)]
+        sj = header_score(both, fields)
+        if sj >= max(header_score(r1, fields), header_score(r2, fields)) + 1 and (joined is None or sj > joined[1]):
+            joined = (i, sj, both)
+    if joined is not None:
+        h, hdr = joined[0] + 1, joined[2]
+    elif h > 0:   # two-row header (group titles merged over sub-columns): blanks in the header row take the cell above
         above = grid.iloc[h - 1].tolist()
         if sum(1 for x in above if x) >= 2:
             hdr = [c if c else above[j] for j, c in enumerate(hdr)]
