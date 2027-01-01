@@ -632,11 +632,15 @@ def read_any(d, name, dates):
     for ext in (".csv.gz", ".csv"):
         p = d / (name + ext)
         if p.exists():
-            df = pd.read_csv(p, dtype={"loan_id": str}, low_memory=False)
-            for c in dates:
-                if c in df.columns:
-                    df[c] = pd.to_datetime(df[c], errors="coerce")
-            return df
+            # read in slices, dates parsed per slice: a big book's monthly table has millions of rows, and reading it
+            # whole at once needs several times its size in memory
+            parts = []
+            for df in pd.read_csv(p, dtype={"loan_id": str}, low_memory=False, chunksize=200_000):
+                for c in dates:
+                    if c in df.columns:
+                        df[c] = pd.to_datetime(df[c], errors="coerce")
+                parts.append(df)
+            return pd.concat(parts, ignore_index=True) if len(parts) > 1 else parts[0]
     raise SystemExit(f"missing {name}.csv(.gz) in {d}")
 
 def load(d):

@@ -92,6 +92,8 @@ M = {
  "asof": ("数据截止日按 {d} 处理（{how}）。月末表现表算到 {e}。", "Data date taken as {d} ({how}). Monthly table runs to {e}."),
  "asof_guess": ("数据截止日是从最大还款日期推的，请告诉我们确切的数据截止日。", "The data date was guessed from the latest payment date; please give the exact extract date."),
  "orphan_rep": ("还款表有 {n} 笔贷款在放款表里找不到，已忽略。", "{n} loans in the repayment file are not in the loans file; ignored."),
+ "ids_nomatch": ("{file} 里 {m} 个贷款编号中有 {n} 个在放款表里找不到（例如 {ex}，放款表里是 {exl} 这样的写法），大多数贷款因此对不上任何还款。这样出的报告会把几乎所有贷款算成没还款，所以先停下。请告诉我们两个文件的贷款编号怎么对应，或者导出带同一套贷款编号的还款表。",
+                 "{n} of the {m} loan numbers in the {file} data are not in the loan list (e.g. {ex}, where the loan list writes {exl}), so most loans match no repayment. A report would show nearly every loan as never paid, so the run stops here. Please tell us how the loan numbers in the two files correspond, or export the repayments with the same loan numbers."),
  "no_orig_date": ("贷款清单有 {n} 笔没有放款日期（「{col}」为空）{vals}，看起来是没有放款的申请（待审批、被拒、撤回），已排除。如果它们其实放了款，请补上放款日期。",
                   "{n} rows in the loan list have no disbursement date ('{col}' is blank){vals}; they look like applications that were never disbursed (pending, rejected or withdrawn) and were left out. If they were disbursed, please add the date."),
  "no_orig_vals": ("，状态多为{vals}", ", mostly with status {vals}"),
@@ -204,6 +206,10 @@ M.update({
  "header_rows_many": ("{n} 张表的表头上面有标题行，已跳过。", "{n} tables had title rows above the header; skipped."),
  "encoding": ("{file} 不是 UTF-8 编码，按 {enc} 读取。", "{file} is not UTF-8; read as {enc}."),
  "total_rows": ("跳过了 {n} 行合计/小计行和没有贷款编号的空行。", "Skipped {n} total/subtotal rows and rows without a loan ID."),
+ "filled_down_date": ("{file} 里有 {n} 行「{col}」是空的，看起来是按天记的收款单（日期只写在每天第一行），已用上一行的日期补上。请确认。",
+                      "{n} rows in {file} have no '{col}': it looks like a collection sheet kept by day (the date only on each day's first row), so the date above was carried down to them. Please confirm."),
+ "filled_down": ("{file} 里有 {n} 行「{col}」是空的，看起来是按贷款分组导出（编号只写在每组第一行），已用上一行的编号补上。请确认。",
+                 "{n} rows in {file} have no '{col}': it looks like an export grouped by loan (the number only on each block's first row), so the number above was carried down to them. Please confirm."),
  "id_by_values": ("{file} 没有明显的贷款编号列，按取值判断「{col}」是贷款编号（{pct} 的值能在放款表里找到）。",
                   "{file} has no obvious loan ID column; '{col}' was taken as the loan ID because {pct} of its values match the loans file."),
  "id_by_key": ("{file} 的「{col}」不是贷款编号，而是放款表「{kcol}」列里的内部编码（{pct} 能对上），已按它对应到贷款编号「{lid}」。请确认。",
@@ -391,6 +397,7 @@ M_ID = {
  "asof": "Tanggal data dianggap {d} ({how}). Tabel bulanan dihitung sampai {e}.",
  "asof_guess": "Tanggal data ditebak dari tanggal bayar terakhir; mohon beri tahu tanggal penarikan data yang tepat.",
  "orphan_rep": "{n} pinjaman di file angsuran tidak ada di file pinjaman; diabaikan.",
+ "ids_nomatch": "{n} dari {m} nomor pinjaman di data {file} tidak ada di daftar pinjaman (misalnya {ex}, sedangkan daftar pinjaman menulis {exl}), sehingga sebagian besar pinjaman tidak cocok dengan angsuran mana pun. Laporan akan menganggap hampir semua pinjaman tidak pernah dibayar, jadi proses berhenti di sini. Mohon beri tahu bagaimana nomor pinjaman di kedua file saling berhubungan, atau ekspor angsuran dengan nomor pinjaman yang sama.",
  "no_orig_date": "{n} baris di daftar pinjaman tidak punya tanggal pencairan ('{col}' kosong){vals}; tampaknya ini pengajuan yang tidak pernah dicairkan (menunggu persetujuan, ditolak atau dibatalkan) dan tidak dihitung. Jika sebenarnya sudah dicairkan, mohon lengkapi tanggalnya.",
  "no_orig_vals": ", sebagian besar berstatus {vals}",
  "restructured": "{n} pinjaman adalah pinjaman yang direstrukturisasi, dijadwal ulang, atau dibiayai ulang dengan nomor baru ('{col}' berisi nomor pinjaman asal; {m} pinjaman asal). Masing-masing dihitung bersama pinjaman asalnya: bulan dan nilai pencairan pinjaman asal, dengan jadwal baru menyambung di belakangnya, bukan sebagai pencairan baru; angsuran pinjaman asal yang belum dibayar saat pinjaman baru dimulai dihitung menunggak sampai hari itu, lalu digantikan jadwal baru.",
@@ -464,6 +471,8 @@ M_ID = {
  "header_rows_many": "{n} tabel memiliki baris judul di atas header; dilewati.",
  "encoding": "{file} bukan UTF-8; dibaca sebagai {enc}.",
  "total_rows": "{n} baris total/subtotal dan baris tanpa ID pinjaman dilewati.",
+ "filled_down_date": "{n} baris di {file} tidak punya '{col}': tampaknya lembar setoran per hari (tanggal hanya di baris pertama tiap hari), jadi tanggal di atasnya dipakai untuk baris-baris itu. Mohon konfirmasi.",
+ "filled_down": "{n} baris di {file} tidak punya '{col}': tampaknya ekspor dikelompokkan per pinjaman (nomornya hanya di baris pertama tiap kelompok), jadi nomor di atasnya dipakai untuk baris-baris itu. Mohon konfirmasi.",
  "id_by_values": "{file} tidak punya kolom ID pinjaman yang jelas; '{col}' diambil sebagai ID pinjaman karena {pct} nilainya cocok dengan file pinjaman.",
  "id_by_key": "'{col}' di {file} bukan nomor pinjaman, melainkan kode internal di kolom '{kcol}' pada file pinjaman ({pct} cocok); baris-barisnya dihubungkan ke nomor pinjaman '{lid}' melalui kode itu. Mohon konfirmasi.",
  "tx_types": "{file} berisi semua jenis transaksi (kolom '{col}': {types}). Hanya pembayaran yang dihitung sebagai angsuran ({kept}); {n} baris lainnya (pencairan, pembebanan bunga atau biaya, dan sejenisnya) tidak dihitung, dan {m} penyesuaian atau pembatalan dikurangkan dari pembayaran pada hari yang sama. Mohon konfirmasi arti jenis-jenis ini.",
@@ -1508,7 +1517,15 @@ ID_NORMS = [
     ("case and punctuation", lambda x: re.sub(r"[^0-9a-z]", "", x.lower())),
     ("leading zeros", lambda x: re.sub(r"(?<![0-9])0+(?=[0-9])", "", re.sub(r"[^0-9a-z]", "", x.lower()))),
     ("prefix letters and leading zeros", lambda x: (re.sub(r"\D", "", x).lstrip("0") or "0") if len(re.sub(r"\D", "", x)) >= 4 else x.lower()),
+    # the running number at the end only ("DL-2506-01022" written as 1022 on a collector's sheet): used only when no two loans in
+    # the loan list end in the same number
+    ("the number at the end only", lambda x: (re.findall(r"\d+", x)[-1].lstrip("0") or "0") if re.findall(r"\d+", x) else x.lower()),
 ]
+
+ID_HOW = {"zh": {"case and punctuation": "大小写和标点", "leading zeros": "前面补的 0", "prefix letters and leading zeros": "前缀字母和前面补的 0",
+                 "the number at the end only": "只写了末尾的流水号"},
+          "id": {"case and punctuation": "huruf besar-kecil dan tanda baca", "leading zeros": "angka 0 di depan",
+                 "prefix letters and leading zeros": "huruf awalan dan angka 0 di depan", "the number at the end only": "hanya nomor urut di bagian akhir"}}
 
 def align_ids(loan_ids, other):
     """Loan IDs written differently in two files (LN000123 vs 123, 00123 vs 123, l-123 vs L123): returns
@@ -2592,13 +2609,14 @@ def estimate_dpd_from_paid(sn, lo, as_of, mode, origcol, L, add):
 
 # ---------------------------------------------------------------- metrics + charts
 def first_look(perf, rp, lo, as_of, min_n=30):
-    p = perf.copy()
-    p["vintage"] = p["origination_date"].dt.strftime("%Y-%m")
+    # no copy of the monthly table (a big book has millions of rows): the vintage is a grouping key only
+    p = perf
+    vkey = perf["origination_date"].dt.to_period("M").astype(str).rename("vintage")
     d30 = BUCKET_COLS[2:]; d90 = BUCKET_COLS[4:]
-    vin = p.groupby(["vintage", "months_on_book"]).agg(loans=("loan_id", "size"), orig=("origination_amount", "sum"),
-                                                       d30=(d30[0], "size")).reset_index()
-    sums = p.groupby(["vintage", "months_on_book"])[d30].sum().sum(axis=1).values
-    sums90 = p.groupby(["vintage", "months_on_book"])[d90].sum().sum(axis=1).values
+    gb = p.groupby([vkey, p["months_on_book"]])
+    vin = gb.agg(loans=("loan_id", "size"), orig=("origination_amount", "sum"), d30=(d30[0], "size")).reset_index()
+    sums = gb[d30].sum().sum(axis=1).values
+    sums90 = gb[d90].sum().sum(axis=1).values
     vin["dpd30p"] = 100 * sums / vin["orig"]
     vin["dpd90p"] = 100 * sums90 / vin["orig"]
     vin = vin.drop(columns="d30")
@@ -2606,8 +2624,8 @@ def first_look(perf, rp, lo, as_of, min_n=30):
     # FPD3+ (Lenty: short-paid principal is unpaid; only due months fully past due+3)
     if not len(rp):
         fpd = pd.DataFrame(columns=["due_month", "loans_due", "fpd3"])
-        c = p[p["prior_dpd_bucket"] == 0].copy()
-        c["cal_month"] = c["observation_date"].dt.strftime("%Y-%m")
+        c = p.loc[p["prior_dpd_bucket"] == 0, ["loan_id", "observation_date", "balance_dpd_1_30", "prior_balance_current"]]
+        c = c.assign(cal_month=c["observation_date"].dt.to_period("M").astype(str))
         cm = c.groupby("cal_month").agg(n=("loan_id", "size"), m1=("balance_dpd_1_30", "sum"), base=("prior_balance_current", "sum")).reset_index()
         cm["c_m1"] = 100 * cm["m1"] / cm["base"].replace(0, np.nan)
         return vin, fpd, cm[cm["n"] >= min_n]
@@ -2622,8 +2640,8 @@ def first_look(perf, rp, lo, as_of, min_n=30):
     fpd["fpd3"] *= 100
     fpd = fpd[fpd["loans_due"] >= min_n]
     # C-M1 by calendar month: loans current last month -> 1-30 this month
-    c = p[p["prior_dpd_bucket"] == 0].copy()
-    c["cal_month"] = c["observation_date"].dt.strftime("%Y-%m")
+    c = p.loc[p["prior_dpd_bucket"] == 0, ["loan_id", "observation_date", "balance_dpd_1_30", "prior_balance_current"]]
+    c = c.assign(cal_month=c["observation_date"].dt.to_period("M").astype(str))
     cm = c.groupby("cal_month").agg(n=("loan_id", "size"), m1=("balance_dpd_1_30", "sum"), base=("prior_balance_current", "sum")).reset_index()
     cm["c_m1"] = 100 * cm["m1"] / cm["base"].replace(0, np.nan)
     cm = cm[cm["n"] >= min_n]
@@ -2885,20 +2903,31 @@ def aggregate_table(t, id_alias, country=None):
         elif "loans" not in roles and AGG_LOANS_RE.search(lc):
             roles["loans"] = c
     unique_months = months.dropna().is_unique
+    bal_tri = False
     if mob_col is not None and (bands or roles.get("orig")):
         kind = "vintage"
     elif unique_months and len(mobcols) >= 4:
         vals = pd.concat([df[c] for c in mobcols]).astype(str).str.strip()
         vals = vals[vals != ""]
         num = pd.to_numeric(vals.str.replace("%", "", regex=False).str.replace(",", ".", regex=False), errors="coerce")
-        if not len(num) or num.notna().mean() < 0.9 or num.max() > 100:
+        bal_tri = False
+        if len(num) and num.notna().mean() < 0.9 and roles.get("orig"):
+            # amounts with thousands separators ("113,000,000") don't read as rates: a triangle of balances
+            num = agg_num(vals.reset_index(drop=True).rename(None))
+            bal_tri = True
+        if not len(num) or num.notna().mean() < 0.9:
             return None
+        if num.max() > 100:
+            if not roles.get("orig"):
+                return None
+            bal_tri = True            # balances at each month on book, divided by the amount disbursed below
         kind = "triangle"
     elif unique_months and len([b for b in bands.values() if b != ("total",)]) >= 2:
         kind = "stock"
     else:
         return None
-    return dict(kind=kind, month_col=month_col, months=months, mob_col=mob_col, mobcols=mobcols, bands=bands, roles=roles)
+    return dict(kind=kind, month_col=month_col, months=months, mob_col=mob_col, mobcols=mobcols, bands=bands, roles=roles,
+                bal_tri=kind == "triangle" and bal_tri)
 
 def agg_metric_of(name):
     """DPD30+ or DPD90+ from a sheet or file name ('DPD30+', '30+ ratio', 'M2+', 'TWP90')."""
@@ -2916,6 +2945,7 @@ M.update({
               "{file} is a summary table ({what}), not one row per loan: it was read as a summary. The report is shorter: no first-payment default, no loan-by-loan roll rates, no customer groups."),
  "agg_kind_vintage": ("按放款月和账龄的余额", "balances by disbursement month and months on book"),
  "agg_kind_triangle": ("批次逾期率三角表", "a vintage triangle of rates"),
+ "agg_kind_triangle_bal": ("批次逾期余额三角表（旁边有放款额）", "a vintage triangle of late balances, next to the amount disbursed"),
  "agg_kind_stock": ("按月末的逾期档位余额", "month-end balances by days-late band"),
  "agg_tri_metric": ("{file} 是批次三角表，但看不出是 30 天以上还是 90 天以上的比例。把工作表名改成「DPD30+」或「DPD90+」再跑。",
                     "{file} is a vintage triangle, but it doesn't say whether the rates are 30+ or 90+ days late. Name the sheet 'DPD30+' or 'DPD90+' and run again."),
@@ -2937,6 +2967,7 @@ M_ID.update({
  "agg_read": "{file} adalah tabel ringkasan ({what}), bukan satu baris per pinjaman: dibaca sebagai ringkasan. Laporannya lebih pendek: tanpa gagal bayar cicilan pertama, tanpa roll rate per pinjaman, tanpa perbandingan kelompok nasabah.",
  "agg_kind_vintage": "saldo per bulan pencairan dan bulan sejak pencairan",
  "agg_kind_triangle": "tabel segitiga rasio per angkatan pencairan",
+ "agg_kind_triangle_bal": "tabel segitiga saldo tunggakan per angkatan pencairan, di samping nominal pencairan",
  "agg_kind_stock": "saldo akhir bulan per rentang hari keterlambatan",
  "agg_tri_metric": "{file} adalah tabel segitiga angkatan, tetapi tidak jelas apakah rasionya untuk keterlambatan 30+ atau 90+ hari. Beri nama sheet 'DPD30+' atau 'DPD90+' lalu jalankan lagi.",
  "agg_no30": "{file}: ada rentang yang melewati 30 hari (misalnya 1–90 hari), sehingga porsi yang terlambat lebih dari 30 hari tidak bisa dihitung; hanya 90+ yang dipakai.",
@@ -2968,7 +2999,7 @@ def run_aggregate(a, out, L, tables, aggs, issues, add, notes):
     vin_parts, stock_parts, maprows = [], [], []
     for t, g in zip(tables, aggs):
         df, k, nm = t["df"], g["kind"], t["name"]
-        add("fyi", "agg_read", file=nm, what=T("agg_kind_" + k, L))
+        add("fyi", "agg_read", file=nm, what=T("agg_kind_" + k + ("_bal" if g.get("bal_tri") else ""), L))
         maprows.append((nm, g["month_col"], lab("放款月" if k != "stock" else "月份", "disbursement month" if k != "stock" else "month",
                                                 "bulan pencairan" if k != "stock" else "bulan")))
         for c, b in g["bands"].items():
@@ -3014,10 +3045,17 @@ def run_aggregate(a, out, L, tables, aggs, issues, add, notes):
                 for c, m in g["mobcols"].items():
                     rr = r[["vintage", "orig", "loans"]].copy()
                     rr["months_on_book"] = m
-                    rr["dpd30p" if thr == 30 else "dpd90p"] = agg_rate(df[c]).values
+                    if g.get("bal_tri"):     # a triangle of balances: rate = balance ÷ amount disbursed in that month
+                        rr["dpd30p" if thr == 30 else "dpd90p"] = (100 * agg_num(df[c], a.country) / r["orig"].replace(0, np.nan)).values
+                    else:
+                        rr["dpd30p" if thr == 30 else "dpd90p"] = agg_rate(df[c]).values
                     vin_parts.append(rr)
-                maprows.append((nm, jn_cols(list(g["mobcols"])), lab(f"各账龄的{'30' if thr == 30 else '90'} 天以上比例", f"{thr}+ days late rate at each month on book",
-                                                                     f"rasio terlambat {thr}+ hari per bulan sejak pencairan")))
+                if g.get("bal_tri"):
+                    maprows.append((nm, jn_cols(list(g["mobcols"])), lab(f"各账龄的{'30' if thr == 30 else '90'} 天以上余额（除以放款金额）", f"{thr}+ days late balance at each month on book (divided by the amount disbursed)",
+                                                                         f"saldo terlambat {thr}+ hari per bulan sejak pencairan (dibagi nominal pencairan)")))
+                else:
+                    maprows.append((nm, jn_cols(list(g["mobcols"])), lab(f"各账龄的{'30' if thr == 30 else '90'} 天以上比例", f"{thr}+ days late rate at each month on book",
+                                                                         f"rasio terlambat {thr}+ hari per bulan sejak pencairan")))
         else:
             bands = {c: b for c, b in g["bands"].items() if b not in (("total",), ("wo",))}
             totc = next((c for c, b in g["bands"].items() if b == ("total",)), None)
@@ -3640,6 +3678,51 @@ def main(argv=None):
                     t["df"][c_] = np.where(v_.ne(""), " ".join(k) + "-" + v_, v_)
                 add("fyi", "ids_by_file", n=f"{len(lt_)}", shared=f"{shared:,}", ex=" ".join(keys[0]) + "-" + sorted(idsets[0])[0])
     parts = {"loans": [], "repayments": [], "monthly_snapshot": [], "ledger": [], "writeoffs": []}
+    # a grouped export: the loan number only on the first row of each loan's block, the rows under it blank (Excel outlines,
+    # reports "grouped by loan"): the number is carried down to the rows below it, up to the next number or a total row
+    for t in tables:
+        if "loan_id" not in t["map"] or not ({"repayments", "ledger", "monthly_snapshot"} & t["groups"]):
+            continue
+        ic_ = t["map"]["loan_id"]
+        v_ = t["df"][ic_].fillna("").astype(str).str.strip()
+        blank_ = v_.eq("")
+        if blank_.sum() < 20 or blank_.mean() < 0.2 or blank_.iloc[0]:
+            continue
+        # each loan's number written once (a block per loan), and not a journal or cash book whose rows without a loan number
+        # are other money (savings, fees)
+        nb_ = v_[~blank_ & ~v_.str.match(TOTAL_RE)]
+        if t.get("journal") is not None or nb_.duplicated().mean() > 0.05:
+            continue
+        other_ = [c for f, c in t["map"].items() if f != "loan_id" and c in t["df"].columns]
+        if not other_:
+            continue
+        data_ = (t["df"].loc[blank_, other_].fillna("").astype(str).apply(lambda x: x.str.strip()) != "").any(axis=1)
+        if data_.mean() < 0.8:
+            continue
+        filled_ = v_.mask(blank_ & data_.reindex(v_.index, fill_value=False)).ffill().fillna("")
+        filled_ = filled_.where(~blank_ | data_.reindex(v_.index, fill_value=False), "")
+        n_ = int((filled_.ne("") & blank_ & ~filled_.str.match(TOTAL_RE)).sum())
+        if n_:
+            t["df"][ic_] = filled_.where(~(blank_ & filled_.str.match(TOTAL_RE)), "")
+            add("confirm", "filled_down", file=t["name"], col=ic_, n=f"{n_:,}")
+    # the same for the payment date on a collector's sheet kept by day: the date only on the first row of each day's block
+    for t in tables:
+        if "payment_date" not in t["map"] or "loan_id" not in t["map"] or not ({"repayments", "ledger"} & t["groups"]) or t.get("journal") is not None:
+            continue
+        dc_ = t["map"]["payment_date"]
+        v_ = t["df"][dc_].fillna("").astype(str).str.strip()
+        blank_ = v_.eq("")
+        if blank_.sum() < 20 or blank_.mean() < 0.2 or blank_.iloc[0]:
+            continue
+        idv_ = t["df"][t["map"]["loan_id"]].fillna("").astype(str).str.strip()
+        rows_ = blank_ & idv_.ne("") & ~idv_.str.match(TOTAL_RE)
+        if rows_.sum() < 0.8 * blank_.sum():
+            continue
+        dt_ = parse_dates(v_[~blank_])[0]
+        if dt_.isna().mean() > 0.05 or dt_.duplicated().mean() > 0.05 or (dt_.dropna().diff().dropna() >= pd.Timedelta(0)).mean() < 0.95:
+            continue       # the dates written must be each day once, in order: a sheet kept by day
+        t["df"][dc_] = v_.mask(blank_).ffill().fillna("").where(~blank_ | rows_, "")
+        add("confirm", "filled_down_date", file=t["name"], col=dc_, n=f"{int(rows_.sum()):,}")
     for t in tables:
         if "loan_id" not in t["map"]:
             continue
@@ -4182,7 +4265,7 @@ def main(argv=None):
             mp_, how_ = align_ids(lo["loan_id"], frame["loan_id"])
             if mp_:
                 frame["loan_id"] = frame["loan_id"].map(lambda x: mp_.get(x, x))
-                add("confirm", "ids_aligned", file=nm, n=f"{len(mp_):,}", how=how_,
+                add("confirm", "ids_aligned", file=nm, n=f"{len(mp_):,}", how=ID_HOW.get(L, {}).get(how_, how_),
                     ex=f"{next(iter(mp_))} → {mp_[next(iter(mp_))]}")
     if level == "full":
         # ---- a restructured / rescheduled loan booked under a new number that names the old one: counted with the old loan
@@ -4229,11 +4312,20 @@ def main(argv=None):
             rp = rp[~cx]
         rp = rp.drop(columns=["_cancel"])
     ids = set(lo["loan_id"])
+    def ids_nomatch(frame, orphan, nm):
+        # most repayment loan numbers match no loan and most loans get no repayment: the two files don't share loan numbers,
+        # so a report would show nearly every loan as never paid; stop and say so instead
+        n_o, n_all = frame.loc[orphan, "loan_id"].nunique(), frame["loan_id"].nunique()
+        got = lo["loan_id"].isin(set(frame.loc[~orphan, "loan_id"])).mean() if len(lo) else 1.0
+        if n_all and n_o / n_all >= 0.5 and got < 0.5:
+            ex_o = frame.loc[orphan, "loan_id"].iloc[0]
+            add("must", "ids_nomatch", file=nm, n=f"{n_o:,}", m=f"{n_all:,}", ex=ex_o, exl=lo["loan_id"].iloc[0])
     if level == "full":
         # ---- link checks
         orphan = (~rp["loan_id"].isin(ids))
         if orphan.any():
             add("fyi", "orphan_rep", n=f"{rp.loc[orphan, 'loan_id'].nunique():,}")
+        ids_nomatch(rp, orphan, "repayments")
         rp = rp[~orphan]
         has_rep = lo["loan_id"].isin(set(rp["loan_id"]))
         # the repayment file exported days before the loan list: the newest loans are not in it yet, and payments made after
@@ -4507,6 +4599,7 @@ def main(argv=None):
         orphan = ~led["loan_id"].isin(ids)
         if orphan.any():
             add("fyi", "orphan_rep", n=f"{led.loc[orphan, 'loan_id'].nunique():,}")
+        ids_nomatch(led, orphan, "ledger")
         led = led[~orphan]
         late_pay = led["payment_date"] > as_of
         if late_pay.any():
@@ -4648,9 +4741,13 @@ def main(argv=None):
     else:
         rp_out = pd.DataFrame(columns=rp_cols)
     rp_out.to_csv(out / "installment_repayment.csv", index=False)
-    po = perf.copy()
-    po["origination_date"] = dstr(po["origination_date"]); po["observation_date"] = dstr(po["observation_date"])
-    po[PERF_COLS].to_csv(out / "performance_monthly.csv", index=False)
+    # written in slices, so a book with millions of monthly rows does not need a second copy of the table in memory
+    STEP = 200_000
+    for i0 in range(0, max(len(perf), 1), STEP):
+        po = perf.iloc[i0:i0 + STEP][PERF_COLS].copy()
+        po["origination_date"] = dstr(po["origination_date"]); po["observation_date"] = dstr(po["observation_date"])
+        po.to_csv(out / "performance_monthly.csv", index=False, header=(i0 == 0), mode="w" if i0 == 0 else "a")
+    del po
     (out / "create_tables.sql").write_text(DDL)
 
     # ---- health checks + first look
