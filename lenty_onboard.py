@@ -362,6 +362,8 @@ M.update({
  "term_vals": ("取自期限里写的单位，如「{ex}」", "units written in the term values, e.g. '{ex}'"),
  "bad_orig_dates": ("有 {n} 笔贷款的放款日期不可能是对的（例如 {ex}：晚于今天或早于 1990 年，多半是打错了），没有用。请改正后再跑。",
                     "{n} loans have a disbursement date that can't be right (e.g. {ex}: after today or before 1990, most likely typos); they were left out. Please correct them and run again."),
+ "paid_from_balance": ("{file} 只记了每次收款后的余额「{col}」，没有收款金额；每笔收款按余额比上一行少了多少算（{n} 笔贷款），每笔贷款的第一笔按贷款清单写的每期应还额算（清单没写就按它平常每次少的数）。请确认。",
+                      "{file} keeps only the balance left after each payment ('{col}'), not the amount paid; each payment was taken as the drop in balance from the row before ({n} loans), and each loan's first payment as the installment in the loan list (or, where it gives none, as the loan's usual drop). Please confirm."),
  "neg_flipped": ("收款金额「{col}」几乎全是负数（{n} 行），看起来是按「从贷款账户出去」记的符号，已按正数读成收款。请确认。",
                  "The amounts in '{col}' are nearly all negative ({n} rows), as a ledger that signs money leaving the loan account writes them; they were read as payments. Please confirm."),
  "rate_is_amount": ("「{col}」里写的是钱数，不是利率：它随放款金额变大，约占放款额的 {r}%。已按整笔贷款的利息金额读，再按期限换算成年利率。请确认。",
@@ -564,6 +566,7 @@ M_ID = {
  "term_plaus": "Nilai tenor tidak mencantumkan satuan; dinilai sebagai {unit} dari nilainya (median {med:g}). Mohon konfirmasi.",
  "term_vals": "satuan yang tertulis di nilai tenor, misalnya '{ex}'",
  "bad_orig_dates": "{n} pinjaman punya tanggal pencairan yang tidak mungkin benar (misalnya {ex}: setelah hari ini atau sebelum 1990, kemungkinan salah ketik); tidak dipakai. Mohon perbaiki lalu jalankan lagi.",
+ "paid_from_balance": "{file} hanya mencatat saldo setelah tiap pembayaran ('{col}'), bukan nominal yang dibayar; tiap pembayaran dihitung dari turunnya saldo dibanding baris sebelumnya ({n} pinjaman), dan pembayaran pertama tiap pinjaman dari cicilan di daftar pinjaman (atau, bila tidak ada, dari penurunan biasanya). Mohon konfirmasi.",
  "neg_flipped": "Nominal di '{col}' hampir semuanya negatif ({n} baris), seperti buku besar yang memberi tanda minus pada uang yang keluar dari akun pinjaman; dibaca sebagai pembayaran. Mohon konfirmasi.",
  "rate_is_amount": "'{col}' berisi jumlah uang, bukan suku bunga: nilainya naik mengikuti nominal pinjaman, sekitar {r}% darinya. Dibaca sebagai bunga untuk seluruh pinjaman lalu diubah menjadi bunga per tahun sesuai jangka waktunya. Mohon konfirmasi.",
  "rate_plaus": "Nilai bunga tidak mencantumkan satuan dan tidak ada jadwal untuk mengeceknya; dinilai sebagai {unit} dari besarnya (median {med:g}). Mohon konfirmasi.",
@@ -3532,6 +3535,43 @@ def main(argv=None):
         d_ = t["sdate"].strftime("%Y-%m-%d") if t["sdate"] is not None else ("data date" if L == "en" else "数据日期")
         if not t.get("ar_ids"):
             add("fyi", "aging_used", file=t["name"], cols=jn(bands), d=d_)
+    # a collection sheet that keeps only the balance left after each payment (a passbook or loan card: date, loan number,
+    # balance): each payment is the drop in balance from the row before; the first is taken as that loan's usual drop
+    for t in tables:
+        mp, df_ = t["map"], t["df"]
+        if "loan_id" not in mp or "outstanding_principal" not in mp or {"paid_amount", "paid_principal", "paid_interest", "dpd", "status",
+                "collectibility", "arrears_months", "due_date", "installment_number", "origination_date", "snapshot_date"} & set(mp) or t.get("aging"):
+            continue
+        dcand_ = [c for c in df_.columns if c not in mp.values() and c not in t["pii"] and type_ok(df_[c], fdef["payment_date"])
+                  and parse_dates(nonblank(df_[c]).head(400))[0].notna().mean() >= 0.9]
+        if len(dcand_) != 1:
+            continue
+        bal_ = parse_numbers(df_[mp["outstanding_principal"]])[0]
+        id_ = df_[mp["loan_id"]].fillna("").astype(str).str.strip()
+        when_ = parse_dates(df_[dcand_[0]])[0]
+        ok_ = id_.ne("") & bal_.notna() & when_.notna()
+        w_ = pd.DataFrame({"id": id_[ok_], "b": bal_[ok_], "d": when_[ok_], "r": np.arange(len(df_))[ok_.values]}).sort_values(["id", "d", "r"], kind="stable")
+        n_ = w_.groupby("id").size()
+        if len(n_) < 20 or n_.median() < 3:
+            continue
+        step_ = w_.groupby("id")["b"].diff()
+        if (step_.dropna() <= 0).mean() < 0.9 or (step_.dropna() < 0).mean() < 0.5:
+            continue
+        drop_ = (-step_).clip(lower=0)
+        usual_ = drop_.where(drop_ > 0).groupby(w_["id"]).transform("median")
+        drop_ = drop_.where(step_.notna(), usual_)
+        col_ = pd.Series("", index=df_.index)
+        col_.iloc[w_["r"].values] = drop_.map(lambda x: "" if pd.isna(x) else f"{x:.2f}").values
+        df_["_paid_from_balance"] = col_.values
+        # each loan's first row: its balance is kept, so the first payment can be taken from the loan list (below) where it
+        # states the installment; a loan with a single row has no usual drop to fall back on
+        first_ = pd.Series("", index=df_.index)
+        first_.iloc[w_["r"].values] = w_["b"].where(step_.isna()).map(lambda x: "" if pd.isna(x) else f"{x:.2f}").values
+        df_["_bal_first"] = first_.values
+        bc_ = mp.pop("outstanding_principal"); t["how"].pop("outstanding_principal", None)
+        mp["paid_amount"], t["how"]["paid_amount"] = "_paid_from_balance", "balance"
+        t["balcol"] = bc_
+        add("confirm", "paid_from_balance", file=t["name"], col=bc_, n=f"{len(n_):,}")
     pd_hits = {}
     for t in tables:
         mp = t["map"]
@@ -3706,9 +3746,11 @@ def main(argv=None):
         mapping_json[t["name"]] = {**t["map"], **t.get("llmap", {})}
         if t.get("journal"):   # an accounting journal: name the columns of the file, not the payment rows built from it
             mapping_json[t["name"]] = {f: t["journal"]["src"].get(c, c) for f, c in mapping_json[t["name"]].items()}
+        if t.get("balcol"):    # a balance-only sheet: name the balance column, not the payments worked out from it
+            mapping_json[t["name"]] = {f: (t["balcol"] if c == "_paid_from_balance" else c) for f, c in mapping_json[t["name"]].items()}
         if sig_first[t["_sig"]] != t["name"]:
             for f, c in (t["map"].items() if t["groups"] else []):
-                mapping_rows.append((t["name"], f, t.get("journal", {}).get("src", {}).get(c, c), t["how"][f], fdef[f]["level"] if f in fdef else "optional"))
+                mapping_rows.append((t["name"], f, t.get("journal", {}).get("src", {}).get(c, t["balcol"] if c == "_paid_from_balance" and t.get("balcol") else c), t["how"][f], fdef[f]["level"] if f in fdef else "optional"))
             continue
         nm = T("sheets_same", L, file=t["_sig"][0], n=sig_n[t["_sig"]]) if sig_n[t["_sig"]] > 1 else t["name"]
         if t["pii"]:
@@ -3737,7 +3779,7 @@ def main(argv=None):
         if t["how"].get("loan_id") == "rekening":
             add("confirm", "rekening_id", file=nm, col=t["map"]["loan_id"])
         for f, c in t["map"].items():
-            mapping_rows.append((t["name"], f, t.get("journal", {}).get("src", {}).get(c, c), t["how"][f], fdef[f]["level"] if f in fdef else "optional"))
+            mapping_rows.append((t["name"], f, t.get("journal", {}).get("src", {}).get(c, t["balcol"] if c == "_paid_from_balance" and t.get("balcol") else c), t["how"][f], fdef[f]["level"] if f in fdef else "optional"))
         for f, c in t.get("llmap", {}).items():
             mapping_rows.append((t["name"], f, c, t["llhow"].get(f) or "alias", "optional"))
     (out / "mapping_used.json").write_text(json.dumps(mapping_json, ensure_ascii=False, indent=2))
@@ -3775,6 +3817,8 @@ def main(argv=None):
                         continue
                 if c in t["df"].columns and not c.startswith("_") and not STAFF_HDR.search(norm(c)) and segment_candidate(t["df"][c]):
                     d["seg:" + c] = t["df"][c].astype(str).str.strip()
+        if flist is led_f and "_bal_first" in t["df"].columns and t["map"].get("paid_amount") == "_paid_from_balance":
+            d["_bal_first"] = t["df"]["_bal_first"].astype(str).str.strip()
         d["_tbl"] = t["name"]
         d["_sdate"] = t["sdate"]
         return d
@@ -4156,6 +4200,17 @@ def main(argv=None):
                         add("fyi", "fee_in_amount", col=origcol.get("paid_amount", "paid_amount"),
                             fee=origcol.get("late_fee_paid", "late_fee_paid"), pct=f"{net_hit:.0%}")
         led["amount"] = amt.fillna(pi if not isinstance(pi, int) else 0.0) * a.amount_scale
+        if "_bal_first" in raw[G].columns:
+            # a balance-only sheet's first row of each loan: the payment is the loan list's installment, or the total to
+            # repay less the balance left; else (no loan list amount) the loan's usual drop stays
+            b1_ = parse_numbers(raw[G]["_bal_first"].fillna(""))[0] * a.amount_scale
+            lu_ = lo.drop_duplicates("loan_id").set_index("loan_id")
+            inst_ = led["loan_id"].map(lu_["ll_inst"]) if "ll_inst" in lu_ else pd.Series(np.nan, index=led.index)
+            tot_ = led["loan_id"].map(lu_["ll_total"]) - b1_ if "ll_total" in lu_ else pd.Series(np.nan, index=led.index)
+            fill_ = inst_.where(inst_ > 0, tot_.where(tot_ > 0))
+            one_ = b1_.notna() & (amt.isna() | fill_.notna())
+            led.loc[one_ & fill_.notna(), "amount"] = fill_[one_ & fill_.notna()]
+            amt = amt.where(~(one_ & fill_.notna()), 0.0)
         # a blank or unreadable amount is not a reversal: kept apart from the zero-or-negative count
         led["_noamt"] = (amt.isna() & (pd.Series(True, index=led.index) if isinstance(pi, int) else pi.isna())).values
         # collections all written as negative numbers (money out of the loan account, as some ledgers sign them): read as payments
