@@ -208,6 +208,8 @@ M.update({
  "header_rows_many": ("{n} 张表的表头上面有标题行，已跳过。", "{n} tables had title rows above the header; skipped."),
  "encoding": ("{file} 不是 UTF-8 编码，按 {enc} 读取。", "{file} is not UTF-8; read as {enc}."),
  "total_rows": ("跳过了 {n} 行合计/小计行和没有贷款编号的空行。", "Skipped {n} total/subtotal rows and rows without a loan ID."),
+ "channels_summed": ("{file} 没有单独的收款金额列，而是按付款方式分成几列（{cols}），已把这几列加起来当作每笔收到的钱。请确认。",
+                     "{file} has no amount column of its own but splits each payment by how it was paid ({cols}); those columns were added up as the amount received. Please confirm."),
  "dates_no_year": ("{file} 里「{col}」的日期没有写年份（例如 Jun 01），年份取自 sheet 名或文件名里的年月。请确认。",
                    "The dates in '{col}' in {file} have no year (e.g. Jun 01); the year was taken from the month in the sheet or file name. Please confirm."),
  "overlap_rows": ("{a} 和 {b} 的日期有重叠（{d0} 到 {d1}），这段时间里 {b} 的 {n} 行收款和 {a} 完全一样，看起来是两次导出重叠了，重复的只算一次。请确认。",
@@ -358,6 +360,12 @@ M.update({
              "No remaining principal; estimated from an equal-installment schedule (late loans rolled back by the months owed). Please send the remaining principal if you can."),
  "term_plaus": ("期限没写单位，按数值判断为「{unit}」（中位数 {med:g}）。请确认。", "Loan term has no unit; judged to be {unit} from its values (median {med:g}). Please confirm."),
  "term_vals": ("取自期限里写的单位，如「{ex}」", "units written in the term values, e.g. '{ex}'"),
+ "bad_orig_dates": ("有 {n} 笔贷款的放款日期不可能是对的（例如 {ex}：晚于今天或早于 1990 年，多半是打错了），没有用。请改正后再跑。",
+                    "{n} loans have a disbursement date that can't be right (e.g. {ex}: after today or before 1990, most likely typos); they were left out. Please correct them and run again."),
+ "neg_flipped": ("收款金额「{col}」几乎全是负数（{n} 行），看起来是按「从贷款账户出去」记的符号，已按正数读成收款。请确认。",
+                 "The amounts in '{col}' are nearly all negative ({n} rows), as a ledger that signs money leaving the loan account writes them; they were read as payments. Please confirm."),
+ "rate_is_amount": ("「{col}」里写的是钱数，不是利率：它随放款金额变大，约占放款额的 {r}%。已按整笔贷款的利息金额读，再按期限换算成年利率。请确认。",
+                    "'{col}' holds amounts of money, not rates: it grows with the amount lent, at about {r}% of it. It was read as the interest for the whole loan and turned into a yearly rate over the term. Please confirm."),
  "rate_plaus": ("利率没写单位，没有还款计划可反推，按数值大小判断为「{unit}」（中位数 {med:g}）。请确认。",
                 "Interest rate has no unit and no schedule to check against; judged to be {unit} from its size (median {med:g}). Please confirm."),
  "rate_vals": ("利率单位取自利率里写的单位（如「2%/bulan」）", "unit written in the rate values"),
@@ -478,6 +486,7 @@ M_ID = {
  "header_rows_many": "{n} tabel memiliki baris judul di atas header; dilewati.",
  "encoding": "{file} bukan UTF-8; dibaca sebagai {enc}.",
  "total_rows": "{n} baris total/subtotal dan baris tanpa ID pinjaman dilewati.",
+ "channels_summed": "{file} tidak punya kolom nominal sendiri, tetapi memecah setiap pembayaran menurut cara bayarnya ({cols}); kolom-kolom itu dijumlahkan sebagai uang yang diterima. Mohon konfirmasi.",
  "dates_no_year": "Tanggal di '{col}' pada {file} tidak menyebut tahun (misalnya Jun 01); tahunnya diambil dari bulan di nama sheet atau file. Mohon konfirmasi.",
  "overlap_rows": "{a} dan {b} tanggalnya tumpang tindih ({d0} sampai {d1}), dan {n} pembayaran di {b} pada tanggal-tanggal itu sama persis dengan baris di {a}: tampaknya dua ekspor yang tumpang tindih, jadi masing-masing dihitung sekali. Mohon konfirmasi.",
  "filled_down_date": "{n} baris di {file} tidak punya '{col}': tampaknya lembar setoran per hari (tanggal hanya di baris pertama tiap hari), jadi tanggal di atasnya dipakai untuk baris-baris itu. Mohon konfirmasi.",
@@ -554,6 +563,9 @@ M_ID = {
  "bal_est": "Tidak ada sisa pokok; diperkirakan dari jadwal cicilan anuitas (pinjaman yang terlambat dimundurkan sesuai bulan tunggakan). Mohon kirim sisa pokok jika memungkinkan.",
  "term_plaus": "Nilai tenor tidak mencantumkan satuan; dinilai sebagai {unit} dari nilainya (median {med:g}). Mohon konfirmasi.",
  "term_vals": "satuan yang tertulis di nilai tenor, misalnya '{ex}'",
+ "bad_orig_dates": "{n} pinjaman punya tanggal pencairan yang tidak mungkin benar (misalnya {ex}: setelah hari ini atau sebelum 1990, kemungkinan salah ketik); tidak dipakai. Mohon perbaiki lalu jalankan lagi.",
+ "neg_flipped": "Nominal di '{col}' hampir semuanya negatif ({n} baris), seperti buku besar yang memberi tanda minus pada uang yang keluar dari akun pinjaman; dibaca sebagai pembayaran. Mohon konfirmasi.",
+ "rate_is_amount": "'{col}' berisi jumlah uang, bukan suku bunga: nilainya naik mengikuti nominal pinjaman, sekitar {r}% darinya. Dibaca sebagai bunga untuk seluruh pinjaman lalu diubah menjadi bunga per tahun sesuai jangka waktunya. Mohon konfirmasi.",
  "rate_plaus": "Nilai bunga tidak mencantumkan satuan dan tidak ada jadwal untuk mengeceknya; dinilai sebagai {unit} dari besarnya (median {med:g}). Mohon konfirmasi.",
  "rate_vals": "satuan yang tertulis di nilai bunga",
  "rate_hdr": "nama kolom",
@@ -1594,6 +1606,11 @@ def unwide(df):
 
 XL_ERR_RE = r"#(REF!|VALUE!|N/?A|DIV/0!|NAME\?|NUM!|NULL!|SPILL!|CALC!|GETTING_DATA)"
 
+PAY_CHANNEL_RE = re.compile(r"(cash|gcash|g_cash|maya|paymaya|bank|bank_transfer|transfer|check|cheque|cheke|tseke|online|palawan|cebuana|"
+                            r"mlhuillier|m_lhuillier|tunai|transfer_bank|ovo|dana|gopay|shopeepay|qris|duitnow|tng|touch_n_go|fpx|"
+                            r"cash_payment|gcash_payment|bank_deposit|deposit)(_amount|_amt|_php|_rm|_rp)?")
+AMOUNT_HDR_RE = re.compile(r"(^|_)(amount|amt|jumlah|nominal|halaga|hulog|bayad|bayaran|paid|payment|setoran|angsuran|collected|total|received)(_|$)")
+
 DAY_TOTAL_RE = re.compile(r"(?i)^\s*(grand\s*)?(sub\s*-?\s*)?(total|jumlah|kabuuan|sum|合计|小计|总计)\b")
 
 def day_grid(df, sdate):
@@ -1647,6 +1664,18 @@ def day_grid(df, sdate):
     amt = parse_numbers(out["paid_amount"])[0]
     out = out[amt.fillna(0) != 0].reset_index(drop=True)
     return out, len(out)
+
+def rate_as_amount(lo):
+    """An "interest rate" column that holds money: the interest for the whole loan (it grows with the amount lent, a steady
+    share of it, and is far too big for a rate). Returns the yearly rate in % per loan, or None."""
+    r, a_, n = lo["rate_raw"], lo["origination_amount"], lo["loan_term"]
+    ok = r.notna() & (r > 0) & a_.notna() & (a_ > 0) & n.notna() & (n > 0)
+    if ok.sum() < 30 or r[ok].median() < 50:
+        return None
+    share = r[ok] / a_[ok]
+    if not (0.01 <= share.median() <= 2) or np.corrcoef(r[ok], a_[ok])[0, 1] < 0.9:
+        return None
+    return (r / a_ * 100 * 12 / n).where(ok)
 
 def drop_overlap(d):
     """Payment records from several files or sheets whose periods overlap (two exports, Jan-Jun and May-Dec): where the rows
@@ -3300,6 +3329,23 @@ def main(argv=None):
             xl_by_file[f_] = (n0 + n_, e0 | set(ex_), k0 + 1)
     for f_, (n_, ex_, k_) in xl_by_file.items():
         add("confirm", "xl_errors", file=f_, n=f"{n_:,}", ex=jn(sorted(ex_)[:3]))
+    # a payment record that splits each amount by how it was paid (Cash | GCash | Bank, Tunai | Transfer): the columns are added up
+    # into one amount paid, when the record has no amount column of its own
+    for t in tables:
+        cols_ = list(t["df"].columns)
+        ch_ = [c for c in cols_ if PAY_CHANNEL_RE.fullmatch(norm(c))]
+        if len(ch_) < 2 or any(AMOUNT_HDR_RE.search(norm(c)) for c in cols_ if c not in ch_):
+            continue
+        if not any(parse_dates(nonblank(t["df"][c]).head(200))[0].notna().mean() > 0.8 for c in cols_ if c not in ch_ and len(nonblank(t["df"][c]))):
+            continue
+        nums_ = [parse_numbers(t["df"][c])[0] for c in ch_]
+        filled_ = [(t["df"][c].fillna("").astype(str).str.strip() != "") for c in ch_]
+        if any(((f & n.isna()).sum() > 0.05 * max(f.sum(), 1)) for f, n in zip(filled_, nums_)):
+            continue        # not amounts
+        tot_ = sum(n.fillna(0) for n in nums_)
+        t["df"]["paid_amount"] = [f"{x:.2f}" if x else "" for x in tot_]
+        t["channels"] = ch_
+        add("confirm", "channels_summed", file=t["name"], cols=jn(ch_))
     # dates written without a year ("Jun 01", "5 Mac") on a sheet or in a file named after its month ("Hunyo 2025"): the year
     # comes from that name
     ny_files = {}
@@ -3408,6 +3454,8 @@ def main(argv=None):
     for t in tables:
         ov = {**override.get(t["hint"] or "", {}), **override.get(t["name"], {})}
         t["map"], t["how"], t["score"], t["pii"], t["unused"] = map_table(t["df"], fields, ov, pii_alias)
+        if t.get("channels") and t["map"].get("paid_amount") == "paid_amount":
+            t["unused"] = [c for c in t["unused"] if c not in t["channels"]]
         if t["header_row"]:
             hdr_notes.append(T("header_row", L, file=t["name"], n=t["header_row"]))
         if t["enc"] and t["enc"] != "utf-8-sig":
@@ -4036,6 +4084,13 @@ def main(argv=None):
     lo["_tbl"] = raw["loans"]["_tbl"].values
     lo["int_method"] = raw["loans"]["_int_method"].replace("", "flat").values if "_int_method" in raw["loans"] else "flat"
     int_method_col = next((v for v in raw["loans"].get("_int_method_col", pd.Series(dtype=str)) if v), None)
+    # disbursement dates that can't be right (typos like 2062 for 2026, or 1900 from an empty Excel date): left out, said once
+    today_ = pd.Timestamp.today().normalize()
+    badd_ = lo["origination_date"].notna() & ((lo["origination_date"] > today_ + pd.Timedelta(days=31)) | (lo["origination_date"] < pd.Timestamp("1990-01-01")))
+    if badd_.any():
+        ex_ = list(dict.fromkeys(lo.loc[badd_, "origination_date"].dt.strftime("%Y-%m-%d")))[:3]
+        add("confirm", "bad_orig_dates", n=f"{int(badd_.sum()):,}", ex=jn(ex_))
+        lo = lo[~badd_].reset_index(drop=True)
     # duplicates: the same loan repeated (several sheets, one row per installment) is fine if it agrees
     dmask = lo["loan_id"].duplicated(keep=False)
     if dmask.any():
@@ -4103,6 +4158,14 @@ def main(argv=None):
         led["amount"] = amt.fillna(pi if not isinstance(pi, int) else 0.0) * a.amount_scale
         # a blank or unreadable amount is not a reversal: kept apart from the zero-or-negative count
         led["_noamt"] = (amt.isna() & (pd.Series(True, index=led.index) if isinstance(pi, int) else pi.isna())).values
+        # collections all written as negative numbers (money out of the loan account, as some ledgers sign them): read as payments
+        nz_ = led["amount"][led["amount"].fillna(0) != 0]
+        if len(nz_) >= 20 and (nz_ < 0).mean() >= 0.95:
+            led["amount"] = -led["amount"]
+            for c_ in ("pp_", "pi_"):
+                if c_ in led:
+                    led[c_] = -led[c_]
+            add("confirm", "neg_flipped", col=origcol.get("paid_amount", "paid_amount"), n=f"{int((nz_ < 0).sum()):,}")
         # a reversed / voided flag (Apache Fineract m_loan_transaction.is_reversed): the original row stays in the table
         # with the flag set and no negative row is added, so flagged rows are left out
         rv_ = pd.Series(False, index=led.index)
@@ -4327,7 +4390,7 @@ def main(argv=None):
         cands = [lo["origination_date"].max()] + ([rp["payment_date"].max()] if level == "full" else []) + \
                 ([led["payment_date"].max()] if level == "ledger" else []) + \
                 ([lo["ll_lastpay"].max()] if level == "snapshots" and sn["_est"].any() and lo["ll_lastpay"].notna().any() else [])
-        as_of = max(c for c in cands if pd.notna(c))
+        as_of = max(c for c in cands if pd.notna(c) and c <= pd.Timestamp.today().normalize() + pd.Timedelta(days=31))
         how = "latest date in the data" if L == "en" else "取数据里最晚的日期"
         asof_guessed = True
         add("confirm", "asof_guess")
@@ -4652,6 +4715,12 @@ def main(argv=None):
         if med < (0.01 if base == "daily" else 0.2 if base == "monthly" else 1):   # 0.0005 daily / 0.03 monthly / 0.24 annual: a fraction
             runit = base + "_dec"
         rhow = T("rate_vals", L) if vhint else T("rate_hdr", L)
+    elif len(rvals) and level != "full" and (amt_ := rate_as_amount(lo)) is not None:
+        # "Tubo 1,000.00" on a 5,000 loan: the interest in money for the whole loan, not a rate
+        lo["rate_raw"] = amt_
+        runit, rhow = "annual_pct", ("interest amount" if L == "en" else "利息金额")
+        add("confirm", "rate_is_amount", col=origcol.get("interest_rate", "interest_rate"),
+            r=f"{float((lo['rate_raw'] * lo['loan_term'] / 12).median()):.1f}")
     elif len(rvals) and level != "full":
         med = float(rvals.median())
         short = tunit == "days" or (lo["loan_term"].median() if lo["loan_term"].notna().any() else 12) <= 3
