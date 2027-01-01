@@ -92,6 +92,8 @@ M = {
  "asof": ("数据截止日按 {d} 处理（{how}）。月末表现表算到 {e}。", "Data date taken as {d} ({how}). Monthly table runs to {e}."),
  "asof_guess": ("数据截止日是从最大还款日期推的，请告诉我们确切的数据截止日。", "The data date was guessed from the latest payment date; please give the exact extract date."),
  "orphan_rep": ("还款表有 {n} 笔贷款在放款表里找不到，已忽略。", "{n} loans in the repayment file are not in the loans file; ignored."),
+ "orphans_many": ("{file} 里有 {n} 笔贷款在放款表里找不到，而放款表只有 {k} 笔。如果放款表只导出了还没还清的贷款，已结清的贷款就被漏掉了，算出来的逾期率会偏高很多。请导出全部贷款（包括已结清和已核销的）再跑一次；如果这些编号确实不是你们的贷款，可以不管。",
+                  "{n} loans in the {file} data are missing from the loan list, which has {k} loans. If the loan list holds only loans not yet repaid, the paid-off loans are left out and every delinquency rate comes out far too high. Please export all loans (paid off and written off too) and run again; if these numbers really are not your loans, this can be ignored."),
  "ids_nomatch": ("{file} 里 {m} 个贷款编号中有 {n} 个在放款表里找不到（例如 {ex}，放款表里是 {exl} 这样的写法），大多数贷款因此对不上任何还款。这样出的报告会把几乎所有贷款算成没还款，所以先停下。请告诉我们两个文件的贷款编号怎么对应，或者导出带同一套贷款编号的还款表。",
                  "{n} of the {m} loan numbers in the {file} data are not in the loan list (e.g. {ex}, where the loan list writes {exl}), so most loans match no repayment. A report would show nearly every loan as never paid, so the run stops here. Please tell us how the loan numbers in the two files correspond, or export the repayments with the same loan numbers."),
  "no_orig_date": ("贷款清单有 {n} 笔没有放款日期（「{col}」为空）{vals}，看起来是没有放款的申请（待审批、被拒、撤回），已排除。如果它们其实放了款，请补上放款日期。",
@@ -206,6 +208,10 @@ M.update({
  "header_rows_many": ("{n} 张表的表头上面有标题行，已跳过。", "{n} tables had title rows above the header; skipped."),
  "encoding": ("{file} 不是 UTF-8 编码，按 {enc} 读取。", "{file} is not UTF-8; read as {enc}."),
  "total_rows": ("跳过了 {n} 行合计/小计行和没有贷款编号的空行。", "Skipped {n} total/subtotal rows and rows without a loan ID."),
+ "dates_no_year": ("{file} 里「{col}」的日期没有写年份（例如 Jun 01），年份取自 sheet 名或文件名里的年月。请确认。",
+                   "The dates in '{col}' in {file} have no year (e.g. Jun 01); the year was taken from the month in the sheet or file name. Please confirm."),
+ "overlap_rows": ("{a} 和 {b} 的日期有重叠（{d0} 到 {d1}），这段时间里 {b} 的 {n} 行收款和 {a} 完全一样，看起来是两次导出重叠了，重复的只算一次。请确认。",
+                  "{a} and {b} overlap in time ({d0} to {d1}), and {n} payments of {b} in those dates are the same rows as in {a}: it looks like two exports overlapping, so each was counted once. Please confirm."),
  "filled_down_date": ("{file} 里有 {n} 行「{col}」是空的，看起来是按天记的收款单（日期只写在每天第一行），已用上一行的日期补上。请确认。",
                       "{n} rows in {file} have no '{col}': it looks like a collection sheet kept by day (the date only on each day's first row), so the date above was carried down to them. Please confirm."),
  "filled_down": ("{file} 里有 {n} 行「{col}」是空的，看起来是按贷款分组导出（编号只写在每组第一行），已用上一行的编号补上。请确认。",
@@ -397,6 +403,7 @@ M_ID = {
  "asof": "Tanggal data dianggap {d} ({how}). Tabel bulanan dihitung sampai {e}.",
  "asof_guess": "Tanggal data ditebak dari tanggal bayar terakhir; mohon beri tahu tanggal penarikan data yang tepat.",
  "orphan_rep": "{n} pinjaman di file angsuran tidak ada di file pinjaman; diabaikan.",
+ "orphans_many": "{n} pinjaman di data {file} tidak ada di daftar pinjaman, yang hanya berisi {k} pinjaman. Jika daftar pinjaman hanya memuat pinjaman yang belum lunas, pinjaman yang sudah lunas tertinggal dan semua rasio keterlambatan jadi terlalu tinggi. Mohon ekspor semua pinjaman (termasuk yang lunas dan dihapusbukukan) lalu jalankan lagi; jika nomor-nomor itu memang bukan pinjaman Anda, abaikan saja.",
  "ids_nomatch": "{n} dari {m} nomor pinjaman di data {file} tidak ada di daftar pinjaman (misalnya {ex}, sedangkan daftar pinjaman menulis {exl}), sehingga sebagian besar pinjaman tidak cocok dengan angsuran mana pun. Laporan akan menganggap hampir semua pinjaman tidak pernah dibayar, jadi proses berhenti di sini. Mohon beri tahu bagaimana nomor pinjaman di kedua file saling berhubungan, atau ekspor angsuran dengan nomor pinjaman yang sama.",
  "no_orig_date": "{n} baris di daftar pinjaman tidak punya tanggal pencairan ('{col}' kosong){vals}; tampaknya ini pengajuan yang tidak pernah dicairkan (menunggu persetujuan, ditolak atau dibatalkan) dan tidak dihitung. Jika sebenarnya sudah dicairkan, mohon lengkapi tanggalnya.",
  "no_orig_vals": ", sebagian besar berstatus {vals}",
@@ -471,6 +478,8 @@ M_ID = {
  "header_rows_many": "{n} tabel memiliki baris judul di atas header; dilewati.",
  "encoding": "{file} bukan UTF-8; dibaca sebagai {enc}.",
  "total_rows": "{n} baris total/subtotal dan baris tanpa ID pinjaman dilewati.",
+ "dates_no_year": "Tanggal di '{col}' pada {file} tidak menyebut tahun (misalnya Jun 01); tahunnya diambil dari bulan di nama sheet atau file. Mohon konfirmasi.",
+ "overlap_rows": "{a} dan {b} tanggalnya tumpang tindih ({d0} sampai {d1}), dan {n} pembayaran di {b} pada tanggal-tanggal itu sama persis dengan baris di {a}: tampaknya dua ekspor yang tumpang tindih, jadi masing-masing dihitung sekali. Mohon konfirmasi.",
  "filled_down_date": "{n} baris di {file} tidak punya '{col}': tampaknya lembar setoran per hari (tanggal hanya di baris pertama tiap hari), jadi tanggal di atasnya dipakai untuk baris-baris itu. Mohon konfirmasi.",
  "filled_down": "{n} baris di {file} tidak punya '{col}': tampaknya ekspor dikelompokkan per pinjaman (nomornya hanya di baris pertama tiap kelompok), jadi nomor di atasnya dipakai untuk baris-baris itu. Mohon konfirmasi.",
  "id_by_values": "{file} tidak punya kolom ID pinjaman yang jelas; '{col}' diambil sebagai ID pinjaman karena {pct} nilainya cocok dengan file pinjaman.",
@@ -1471,6 +1480,8 @@ def fuzzy_ok(series, field, col):
         return False
     if field in ("customer_id", "loan_id") and STAFF_HDR.search(norm(col)):   # "appuser_id" is who keyed the row
         return False
+    if field in ("status", "collectibility") and STAFF_HDR.search(norm(col)):   # "Kolektor" (the collector) is not "Kol"
+        return False
     if field in OVERDUE_NOT and "dpd" in canon_tokens(col) and canon_tokens(col) & {"interest", "fee", "penalty", "principal"}:
         return False      # "Interest Overdue" / "Fees Overdue" (Mifos X loan reports): an amount past due, not due or paid
     if field in OVERDUE_NOT and re.search(r"(^|_)income(_|$)", norm(col)):
@@ -1636,6 +1647,51 @@ def day_grid(df, sdate):
     amt = parse_numbers(out["paid_amount"])[0]
     out = out[amt.fillna(0) != 0].reset_index(drop=True)
     return out, len(out)
+
+def drop_overlap(d):
+    """Payment records from several files or sheets whose periods overlap (two exports, Jan-Jun and May-Dec): where the rows
+    of a later table inside the shared dates are, nearly all of them, the same rows as the earlier table's (loan, date,
+    amounts), the later copies are left out. Rows repeated inside one table are never touched (two payments on one day
+    are normal). Returns (frame, [(table a, table b, rows dropped, from, to)])."""
+    keys = [c for c in ("loan_id", "payment_date", "paid_amount", "paid_principal", "paid_interest") if c in d.columns]
+    if "payment_date" not in keys:
+        return d, []
+    when = parse_dates(d["payment_date"])[0]
+    names = list(dict.fromkeys(d["_tbl"]))
+    drop, out = pd.Series(False, index=d.index), []
+    # cheap checks first, so a workbook of one sheet per loan (hundreds of sheets, no loan in two of them) is not compared
+    # sheet by sheet: a pair needs overlapping dates and, with a loan column, at least 20 rows' worth of shared loans
+    idx_ = d.groupby("_tbl", sort=False).indices
+    span_ = {t: (when.iloc[idx_[t]].min(), when.iloc[idx_[t]].max()) for t in names}
+    loans_ = {t: set(d["loan_id"].values[idx_[t]]) for t in names} if "loan_id" in keys else None
+    for i, ta in enumerate(names):
+        for tb in names[i + 1:]:
+            (a0, a1), (b0, b1) = span_[ta], span_[tb]
+            if pd.isna(a0) or pd.isna(b0) or max(a0, b0) > min(a1, b1):
+                continue
+            if loans_ is not None and loans_[ta].isdisjoint(loans_[tb]):
+                continue
+            ma, mb = d["_tbl"].eq(ta) & ~drop, d["_tbl"].eq(tb) & ~drop
+            wa, wb = when[ma].dropna(), when[mb].dropna()
+            if wa.empty or wb.empty:
+                continue
+            lo_, hi_ = max(wa.min(), wb.min()), min(wa.max(), wb.max())
+            if lo_ > hi_:
+                continue
+            ia = ma & when.between(lo_, hi_)
+            ib = mb & when.between(lo_, hi_)
+            if ib.sum() < 20:
+                continue
+            ka = d.loc[ia, keys].astype(str).apply(lambda r: "|".join(r), axis=1)
+            kb = d.loc[ib, keys].astype(str).apply(lambda r: "|".join(r), axis=1)
+            # match copies one for one: the k-th repeat of a row in b needs a k-th repeat in a
+            ra = ka + "#" + ka.groupby(ka).cumcount().astype(str)
+            rb = kb + "#" + kb.groupby(kb).cumcount().astype(str)
+            hit = rb.isin(set(ra))
+            if hit.mean() >= 0.9:
+                drop.loc[hit[hit].index] = True
+                out.append((ta, tb, int(hit.sum()), lo_.strftime("%Y-%m-%d"), hi_.strftime("%Y-%m-%d")))
+    return d[~drop].reset_index(drop=True), out
 
 # an accounting journal or general-ledger export (QuickBooks, Xero, Jurnal.id, Accurate, AutoCount, SQL Account, ...):
 # one line per account per transaction, with Account, Debit and Credit columns
@@ -3244,6 +3300,30 @@ def main(argv=None):
             xl_by_file[f_] = (n0 + n_, e0 | set(ex_), k0 + 1)
     for f_, (n_, ex_, k_) in xl_by_file.items():
         add("confirm", "xl_errors", file=f_, n=f"{n_:,}", ex=jn(sorted(ex_)[:3]))
+    # dates written without a year ("Jun 01", "5 Mac") on a sheet or in a file named after its month ("Hunyo 2025"): the year
+    # comes from that name
+    ny_files = {}
+    for t in tables:
+        if t["sdate"] is None:
+            continue
+        for c_ in t["df"].columns:
+            v_ = t["df"][c_].fillna("").astype(str).str.strip()
+            nb_ = v_[v_ != ""]
+            if len(nb_) < 5:
+                continue
+            m_ = nb_.str.lower().str.extract(r"^(?:([a-z]{3,})\.?\s*(\d{1,2})|(\d{1,2})\s*[-\s]?\s*([a-z]{3,})\.?)$")
+            mon_ = m_[0].fillna(m_[3]).map(lambda w: MONTHS.get(w) or (MONTHS.get(w[:3]) if isinstance(w, str) and len(w) >= 3 else None))
+            day_ = pd.to_numeric(m_[1].fillna(m_[2]), errors="coerce")
+            ok_ = mon_.notna() & day_.between(1, 31)
+            if ok_.mean() < 0.9:
+                continue
+            y_ = t["sdate"].year
+            full_ = pd.Series([f"{y_}-{int(mo):02d}-{int(dd):02d}" if o else x for x, mo, dd, o in zip(nb_, mon_, day_, ok_)], index=nb_.index)
+            t["df"].loc[full_.index, c_] = full_.values
+            f_ = t["name"].split(":")[0]
+            ny_files.setdefault((f_, c_), []).append(t["name"])
+    for (f_, c_), names_ in ny_files.items():
+        add("confirm", "dates_no_year", file=f_ if len(names_) > 1 else names_[0], col=c_)
     # collections kept as a day grid (one column per day of the month): one payment per filled cell, before the summary-table
     # check (a grid of days 1..31 is not a vintage triangle)
     grid_n, grid_files, grid_months, no_month = 0, [], [], []
@@ -3743,6 +3823,10 @@ def main(argv=None):
         d = pd.concat(ps, ignore_index=True).fillna("")
         bad = d["loan_id"].eq("") | d["loan_id"].str.match(TOTAL_RE)
         raw[g_] = d[~bad].reset_index(drop=True)
+        if g_ == "ledger" and raw[g_]["_tbl"].nunique() > 1:
+            raw[g_], ov_ = drop_overlap(raw[g_])
+            for (ta_, tb_, n_, d0_, d1_) in ov_:
+                add("confirm", "overlap_rows", a=ta_, b=tb_, n=f"{n_:,}", d0=d0_, d1=d1_)
     for t in tables:
         if "loan_id" in t["map"] and t["groups"]:
             v = t["df"][t["map"]["loan_id"]].astype(str).str.strip()
@@ -4320,6 +4404,10 @@ def main(argv=None):
         if n_all and n_o / n_all >= 0.5 and got < 0.5:
             ex_o = frame.loc[orphan, "loan_id"].iloc[0]
             add("must", "ids_nomatch", file=nm, n=f"{n_o:,}", m=f"{n_all:,}", ex=ex_o, exl=lo["loan_id"].iloc[0])
+        elif n_o >= 20 and n_o >= 0.2 * (lo["loan_id"].nunique() + n_o):
+            # many loans with repayments are missing from the loan list: often a list of open loans only, which leaves the
+            # paid-off loans out and makes every rate too high
+            add("confirm", "orphans_many", file=nm, n=f"{n_o:,}", k=f'{lo["loan_id"].nunique():,}')
     if level == "full":
         # ---- link checks
         orphan = (~rp["loan_id"].isin(ids))
