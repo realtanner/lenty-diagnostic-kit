@@ -94,6 +94,8 @@ M = {
  "no_orig_date": ("贷款清单有 {n} 笔没有放款日期（「{col}」为空）{vals}，看起来是没有放款的申请（待审批、被拒、撤回），已排除。如果它们其实放了款，请补上放款日期。",
                   "{n} rows in the loan list have no disbursement date ('{col}' is blank){vals}; they look like applications that were never disbursed (pending, rejected or withdrawn) and were left out. If they were disbursed, please add the date."),
  "no_orig_vals": ("，状态多为{vals}", ", mostly with status {vals}"),
+ "ids_by_file": ("{n} 份放款表各自从头编号，有 {shared} 个贷款编号在不同表里重复出现，说的是不同的贷款。已按文件名配对放款表和还款表，贷款编号前面加上文件名里的分行名来区分（例如 {ex}）。如果配对不对，请告诉我们。",
+                 "The {n} loan lists number their loans separately: {shared} loan numbers appear in more than one list and are different loans. Each loan list was paired with the other files by the rest of its file name, and the loan numbers were prefixed with that name (for example {ex}). Tell us if a pairing is wrong."),
  "reversed_pay": ("{file} 里有 {n} 期有冲正（负数金额，多半是退票或撤销的还款）：正负相抵后再看有没有还够，按最后一次还够的那天算还清。",
                   "{file} has {n} installments with a reversal (a negative amount, usually a bounced or cancelled payment): the amounts were netted, and the installment counts as paid on the day it was last fully covered."),
  "asof_how_rp": ("取还款表里最晚的还款日期", "the repayment file's latest payment date"),
@@ -360,6 +362,7 @@ M_ID = {
  "orphan_rep": "{n} pinjaman di file angsuran tidak ada di file pinjaman; diabaikan.",
  "no_orig_date": "{n} baris di daftar pinjaman tidak punya tanggal pencairan ('{col}' kosong){vals}; tampaknya ini pengajuan yang tidak pernah dicairkan (menunggu persetujuan, ditolak atau dibatalkan) dan tidak dihitung. Jika sebenarnya sudah dicairkan, mohon lengkapi tanggalnya.",
  "no_orig_vals": ", sebagian besar berstatus {vals}",
+ "ids_by_file": "{n} daftar pinjaman diberi nomor masing-masing: {shared} nomor pinjaman muncul di lebih dari satu daftar dan merupakan pinjaman yang berbeda. Setiap daftar pinjaman dipasangkan dengan file lain berdasarkan sisa nama filenya, dan nomor pinjaman diberi awalan nama itu (misalnya {ex}). Beri tahu kami jika ada pasangan yang salah.",
  "reversed_pay": "{file} berisi {n} angsuran dengan pembatalan (nilai negatif, biasanya pembayaran yang ditolak atau dibatalkan): nilainya dijumlahkan bersih, dan angsuran dihitung lunas pada hari terakhir jumlahnya menutupi tagihan.",
  "asof_how_rp": "tanggal pembayaran terakhir di file angsuran",
  "cutoff_mismatch": "Kedua file berakhir pada tanggal yang berbeda: pembayaran terakhir di file angsuran pada {rp}, pencairan terakhir di daftar pinjaman pada {lo}, jadi file angsuran tampaknya diekspor lebih awal. Agar pembayaran yang belum tercatat tidak terbaca sebagai tunggakan, tanggal data diambil {rp} dan tabel bulanan sampai {e}; {n} pinjaman yang dicairkan setelah {rp} tidak dihitung. Jika file angsuran sebenarnya sudah terbaru, mohon berikan tanggal data yang tepat (--as-of).",
@@ -3200,6 +3203,32 @@ def main(argv=None):
         d["_sdate"] = t["sdate"]
         return d
     led_f = ["loan_id", "payment_date", "paid_amount", "paid_principal", "paid_interest", "late_fee_paid", "installment_number", "transaction_type"]
+    # one export per branch (or company) with loan numbers that start again in each: the same number means different loans.
+    # Seen as: two or more loan lists, each with unique numbers, sharing many numbers; each other table pairs with one
+    # loan list by the rest of its file or sheet name ("pinjaman_Bandung.csv" / "angsuran_Bandung.csv"). The numbers
+    # are then read as "<that name part>-<number>" in every table.
+    KIND_WORDS = {"loan", "loans", "list", "export", "pinjaman", "daftar", "pencairan", "disbursement", "disbursements",
+                  "repayment", "repayments", "schedule", "schedules", "angsuran", "jadwal", "pembayaran", "bayar", "payment",
+                  "payments", "collection", "collections", "kutipan", "bayaran", "balik", "rekod", "data", "report", "laporan",
+                  "csv", "xlsx", "xls", "sheet", "sheet1", "放款", "放款表", "借款", "借款明细", "还款", "还款计划", "还款表", "明细"}
+    def name_key(nm):
+        toks = [x for x in re.split(r"[\s_\-.:/()（）]+", str(nm).lower()) if x]
+        return tuple(x for x in toks if x not in KIND_WORDS and not re.fullmatch(r"\d{4,8}", x))
+    lt_ = [t for t in tables if "loans" in t["groups"] and "repayments" not in t["groups"] and "loan_id" in t["map"]]
+    if len(lt_) >= 2:
+        idsets = [set(t["df"][t["map"]["loan_id"]].astype(str).str.strip()) - {""} for t in lt_]
+        uniq = all(not t["df"][t["map"]["loan_id"]].astype(str).str.strip().duplicated().any() for t in lt_)
+        shared = len(set.intersection(*idsets)) if len(idsets) == 2 else max(len(a & b) for i, a in enumerate(idsets) for b in idsets[i + 1:])
+        keys = [name_key(t["name"]) for t in lt_]
+        if uniq and shared >= 0.2 * min(len(x) for x in idsets) and all(keys) and len(set(keys)) == len(keys):
+            others = [t for t in tables if t not in lt_ and "loan_id" in t["map"] and t["groups"]]
+            pair = {id(t): next((k for k in keys if k == name_key(t["name"])), None) for t in others}
+            if others and all(pair.values()):
+                for t, k in [(t, keys[i]) for i, t in enumerate(lt_)] + [(t, pair[id(t)]) for t in others]:
+                    c_ = t["map"]["loan_id"]
+                    v_ = t["df"][c_].astype(str).str.strip()
+                    t["df"][c_] = np.where(v_.ne(""), " ".join(k) + "-" + v_, v_)
+                add("fyi", "ids_by_file", n=f"{len(lt_)}", shared=f"{shared:,}", ex=" ".join(keys[0]) + "-" + sorted(idsets[0])[0])
     parts = {"loans": [], "repayments": [], "monthly_snapshot": [], "ledger": [], "writeoffs": []}
     for t in tables:
         if "loan_id" not in t["map"]:
