@@ -77,6 +77,7 @@ M = {
                 "Day and month in {file}.{field} are ambiguous; read as day/month/year. Please confirm."),
  "num_fmt_id": ("{file} 的「{field}」用印尼写法（点分千位、逗号小数），已按此读取。", "{file}.{field} uses dot thousands / comma decimals; read that way."),
  "nonpos_amt": ("有 {n} 笔贷款放款金额为 0 或负数，已排除。", "{n} loans have zero or negative amounts and were excluded."),
+ "noamt_loans": ("有 {n} 笔贷款没有放款金额（空白或读不出），已排除。", "{n} loans have no amount (blank or unreadable) and were excluded."),
  "rate_unit": ("利率单位按「{unit}」处理（{how}），统一换算成年化百分比（单利：月利率×12，日利率×365）。", "Interest rate treated as {unit} ({how}); converted to annual % (simple: monthly × 12, daily × 365)."),
  "rate_unit_unclear": ("利率单位判断不出来：用第一期利息反推的年化利率中位数是 {impl:.1f}%，和利率字段对不上。暂按年化百分比处理，请告诉我们单位。",
                        "Cannot tell the interest rate unit: the first installment implies {impl:.1f}% a year, which matches no unit of the rate field. Treated as annual %; please confirm."),
@@ -161,8 +162,10 @@ M.update({
  "split_pay": ("{file} 里有 {n} 期分几次还、写成多行（共 {rows} 行）：同一期的几次还款已经加在一起，这一期按加起来够应还金额的那天算还清。",
                "{file} has {n} installments paid in several parts, one row per part ({rows} rows): the parts were added up, and each installment counts as paid on the day the parts reach the amount due."),
  "wide_tracker": ("{file} 每期占一组列（{cols}，最多 {n} 期），已转成每期一行再读。", "{file} has one block of columns per installment ({cols}, up to {n} installments); it was turned into one row per installment before reading."),
- "day_grid": ("{file} 是按天记的收款格子（一行一笔贷款，每天一列），已转成逐笔收款再读：{k} 笔，日期按 sheet 或文件名里的年月（{m}）加列上的日；合计行和合计列没有算。请确认格子里是当天收到的钱。",
-              "{file} is a day grid of collections (one row per loan, one column per day); it was turned into one payment per filled cell before reading ({k} payments), dated by the month in the sheet or file name ({m}) and the column's day, leaving out total rows and columns. Please confirm that each cell is the amount collected that day."),
+ "day_grid": ("{file} 是按天记的收款格子（一行一笔贷款，每天一列），已转成逐笔收款再读：{k} 笔，日期取列上的日期（或 sheet、文件名里的年月加列上的日），范围 {m}；合计行和合计列没有算。请确认格子里是当天收到的钱。",
+              "{file} is a day grid of collections (one row per loan, one column per day); it was turned into one payment per filled cell before reading ({k} payments), dated by the column (its date, or the month in the sheet or file name and the column's day), {m}; total rows and columns were left out. Please confirm that each cell is the amount collected that day."),
+ "xl_errors": ("{file} 里有 {n} 个格子是 Excel 公式错误（{ex}）：导出前公式已经坏了，这些格子按空白读。如果它们是重要的列（金额、日期、贷款号），请先修好公式再导出一次。",
+               "{n} cells in {file} hold Excel formula errors ({ex}): the formulas were broken before the export, so these cells were read as empty. If they are in an important column (amounts, dates, loan numbers), please fix the formulas and export again."),
  "day_grid_no_month": ("{file} 像是按天记的收款格子（每天一列），但 sheet 名和文件名里都看不出是哪年哪月，所以没有用。请把 sheet 名改成月份（例如「2026-11」或「Nobyembre 2026」）再跑。",
                        "{file} looks like a day grid of collections (one column per day), but neither the sheet nor the file name says which month it is, so it was not used. Please name each sheet after its month (for example '2026-11' or 'Nobyembre 2026') and run again."),
  "due_split": ("还款计划只有每期应还总额（{col}），没有分本金利息：每期本金按放款金额 ÷ 期数，其余算利息。", "The schedule gives only the total due per installment ({col}): principal per installment was taken as the amount lent ÷ number of installments, the rest as interest."),
@@ -377,6 +380,7 @@ M_ID = {
  "date_ambig": "Hari dan bulan di {file}.{field} tidak bisa dibedakan; dibaca sebagai {use}. Mohon konfirmasi.",
  "num_fmt_id": "{file}.{field} memakai titik untuk ribuan dan koma untuk desimal; dibaca dengan cara itu.",
  "nonpos_amt": "{n} pinjaman bernominal nol atau negatif dan dikeluarkan.",
+ "noamt_loans": "{n} pinjaman tidak punya nominal (kosong atau tidak terbaca) dan dikeluarkan.",
  "rate_unit": "Satuan bunga dianggap {unit} ({how}); dikonversi ke % per tahun (sederhana: per bulan × 12, per hari × 365).",
  "rate_unit_unclear": "Satuan bunga tidak bisa ditentukan: cicilan pertama menyiratkan {impl:.1f}% per tahun, yang tidak cocok dengan satuan mana pun di kolom bunga. Sementara dianggap % per tahun; mohon konfirmasi.",
  "rate_vs_impl": "Cicilan pertama menyiratkan median {impl:.1f}% per tahun; median bunga kontrak {rate:.1f}%.",
@@ -431,7 +435,8 @@ M_ID = {
  "table_blocks": "{file} terbagi dalam {n} blok dengan baris judul kolom diulang sebelum setiap blok ({r} baris) dan {ti} baris judul blok; baris-baris itu bukan data sehingga tidak dipakai, dan semua blok dibaca sebagai satu tabel.",
  "split_pay": "{file} memiliki {n} cicilan yang dibayar beberapa kali, satu baris per pembayaran ({rows} baris): pembayarannya dijumlahkan, dan cicilan dianggap lunas pada hari jumlahnya mencapai tagihan.",
  "wide_tracker": "{file} memiliki satu blok kolom per cicilan ({cols}, sampai {n} cicilan); diubah menjadi satu baris per cicilan sebelum dibaca.",
- "day_grid": "{file} adalah tabel setoran harian (satu baris per pinjaman, satu kolom per tanggal); diubah menjadi satu pembayaran per sel terisi sebelum dibaca ({k} pembayaran), bertanggal bulan di nama sheet atau file ({m}) dan tanggal di kolom, tanpa baris dan kolom total. Mohon konfirmasi bahwa setiap sel adalah uang yang diterima hari itu.",
+ "day_grid": "{file} adalah tabel setoran harian (satu baris per pinjaman, satu kolom per tanggal); diubah menjadi satu pembayaran per sel terisi sebelum dibaca ({k} pembayaran), bertanggal sesuai kolomnya (tanggal di kolom, atau bulan di nama sheet atau file ditambah hari di kolom), {m}; baris dan kolom total tidak dipakai. Mohon konfirmasi bahwa setiap sel adalah uang yang diterima hari itu.",
+ "xl_errors": "{n} sel di {file} berisi galat rumus Excel ({ex}): rumusnya sudah rusak sebelum diekspor, jadi sel-sel ini dibaca kosong. Jika ada di kolom penting (nominal, tanggal, nomor pinjaman), mohon perbaiki rumusnya lalu ekspor lagi.",
  "day_grid_no_month": "{file} tampaknya tabel setoran harian (satu kolom per tanggal), tetapi nama sheet maupun nama file tidak menyebut bulannya, jadi tidak dipakai. Mohon beri nama setiap sheet sesuai bulannya (misalnya '2026-11' atau 'November 2026') lalu jalankan lagi.",
  "due_split": "Jadwal hanya berisi total tagihan per cicilan ({col}): pokok per cicilan diambil dari nominal pinjaman ÷ jumlah cicilan, sisanya sebagai bunga.",
  "country_guess": "Negara tidak disebutkan; nominal dan nama kolom menunjukkan {c} (dipakai untuk tanggal yang ambigu dan perbandingan industri). Jika keliru, jalankan ulang dengan --country.",
@@ -1559,6 +1564,8 @@ def unwide(df):
     out = pd.concat(parts, ignore_index=True)
     return out, list(blocks), len(ks)
 
+XL_ERR_RE = r"#(REF!|VALUE!|N/?A|DIV/0!|NAME\?|NUM!|NULL!|SPILL!|CALC!|GETTING_DATA)"
+
 DAY_TOTAL_RE = re.compile(r"(?i)^\s*(grand\s*)?(sub\s*-?\s*)?(total|jumlah|kabuuan|sum|合计|小计|总计)\b")
 
 def day_grid(df, sdate):
@@ -2363,7 +2370,8 @@ def reconstruct_schedule(lo, led, mode="auto", tol=0.01, rtol=0.01, ll_head=None
     "Tarikh Ansuran Pertama", "Maturity") the schedule is anchored on it, keeping the usual spacing. Whether that date
     is the first or the last installment is read from its header, else from which it is nearer to across the book.
     `ll_head` = {"ll_inst": header, "ll_due": header}."""
-    st = dict(payoff=0, neg=int((led["amount"] <= 0).sum()), no_pay=0, excess_loans=0, no_term=0, checked=0, match=0.0,
+    noamt_ = led["_noamt"].astype(bool) if "_noamt" in led else pd.Series(False, index=led.index)
+    st = dict(payoff=0, neg=int(((led["amount"] <= 0) & ~noamt_).sum()), no_pay=0, excess_loans=0, no_term=0, checked=0, match=0.0,
               ll_inst=0, ll_inst_bad=0, ll_due=0, ll_due_bad=0, ll_anchor=None, ll_total=0, ll_total_bad=0)
     split = "pp_" in led.columns and "pi_" in led.columns
     sums = ["amount", "pp_", "pi_"] if split else ["amount"]
@@ -3184,6 +3192,20 @@ def main(argv=None):
         if t["df"].attrs.get("blocks"):
             nr_, nt_ = t["df"].attrs["blocks"]
             add("fyi", "table_blocks", file=t["name"], n=nr_ + 1, r=nr_, ti=nt_)
+    # Excel formula errors (#REF!, #VALUE!, #N/A ...) saved into the cells: read as empty, and said once per file, so that they are
+    # not taken for unpaid, undisbursed or reversed rows further on
+    xl_by_file = {}
+    for t in tables:
+        m_ = t["df"].apply(lambda col: col.astype(str).str.strip().str.upper().str.fullmatch(XL_ERR_RE))
+        n_ = int(m_.values.sum())
+        if n_:
+            ex_ = sorted({str(v).strip().upper() for v in t["df"].values[m_.values]})[:3]
+            t["df"] = t["df"].mask(m_, "")
+            f_ = t["name"].split(":")[0]
+            n0, e0, k0 = xl_by_file.get(f_, (0, set(), 0))
+            xl_by_file[f_] = (n0 + n_, e0 | set(ex_), k0 + 1)
+    for f_, (n_, ex_, k_) in xl_by_file.items():
+        add("confirm", "xl_errors", file=f_, n=f"{n_:,}", ex=jn(sorted(ex_)[:3]))
     # collections kept as a day grid (one column per day of the month): one payment per filled cell, before the summary-table
     # check (a grid of days 1..31 is not a vintage triangle)
     grid_n, grid_files, grid_months, no_month = 0, [], [], []
@@ -3194,7 +3216,8 @@ def main(argv=None):
         elif g_ is not None:
             t["df"], k_ = g_
             t["day_grid"] = True
-            grid_n += k_; grid_files.append(t["name"]); grid_months.append(t["sdate"])
+            grid_n += k_; grid_files.append(t["name"])
+            grid_months += list(pd.to_datetime(t["df"]["payment_date"]).agg(["min", "max"])) if len(t["df"]) else []
     if no_month:
         for t in no_month:
             add("must", "day_grid_no_month", file=t["name"])
@@ -3203,7 +3226,7 @@ def main(argv=None):
         wb_ = {f.split(":")[0] for f in grid_files}
         f_ = grid_files[0] if len(grid_files) == 1 else (T("sheets_same", L, file=next(iter(wb_)), n=len(grid_files)) if len(wb_) == 1 else jn(grid_files))
         ms_ = sorted(m for m in grid_months if m is not None)
-        m_ = "" if not ms_ else (ms_[0].strftime("%Y-%m") + ("" if len(ms_) == 1 else " … " + ms_[-1].strftime("%Y-%m")))
+        m_ = "" if not ms_ else (ms_[0].strftime("%Y-%m-%d") + " … " + ms_[-1].strftime("%Y-%m-%d"))
         add("confirm", "day_grid", file=f_, k=f"{grid_n:,}", m=m_ or "-")
     # summary tables (balances by disbursement month x MOB, a vintage triangle, month-end bands): no loan-level rows
     id_alias = set().union(*[f["alias_set"] for f in fields if f["field"] == "loan_id"])
@@ -3857,9 +3880,12 @@ def main(argv=None):
         elif not combined:
             add("fyi", "dup_same", n=f"{int(lo['loan_id'].duplicated().sum()):,}")
     loans_in = int(lo["loan_id"].nunique())
-    bad_amt = (lo.drop_duplicates("loan_id")["origination_amount"].fillna(0) <= 0).sum()
+    amt_u_ = lo.drop_duplicates("loan_id")["origination_amount"]
+    bad_amt = int((amt_u_ <= 0).sum())
     if bad_amt:
         add("confirm", "nonpos_amt", n=f"{bad_amt:,}")
+    if int(amt_u_.isna().sum()):
+        add("confirm", "noamt_loans", n=f"{int(amt_u_.isna().sum()):,}")
     nodate_ = lo["origination_date"].isna() & (lo["origination_amount"] > 0)
     nodate_ids = set(lo.loc[nodate_, "loan_id"]) - set(lo.loc[~nodate_, "loan_id"])
     if nodate_ids:
@@ -3908,6 +3934,8 @@ def main(argv=None):
                         add("fyi", "fee_in_amount", col=origcol.get("paid_amount", "paid_amount"),
                             fee=origcol.get("late_fee_paid", "late_fee_paid"), pct=f"{net_hit:.0%}")
         led["amount"] = amt.fillna(pi if not isinstance(pi, int) else 0.0) * a.amount_scale
+        # a blank or unreadable amount is not a reversal: kept apart from the zero-or-negative count
+        led["_noamt"] = (amt.isna() & (pd.Series(True, index=led.index) if isinstance(pi, int) else pi.isna())).values
         # a reversed / voided flag (Apache Fineract m_loan_transaction.is_reversed): the original row stays in the table
         # with the flag set and no negative row is added, so flagged rows are left out
         rv_ = pd.Series(False, index=led.index)
