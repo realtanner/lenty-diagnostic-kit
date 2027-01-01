@@ -364,6 +364,8 @@ M.update({
                     "{n} loans have a disbursement date that can't be right (e.g. {ex}: after today or before 1990, most likely typos); they were left out. Please correct them and run again."),
  "paid_from_balance": ("{file} 只记了每次收款后的余额「{col}」，没有收款金额；每笔收款按余额比上一行少了多少算（{n} 笔贷款），每笔贷款的第一笔按贷款清单写的每期应还额算（清单没写就按它平常每次少的数）。请确认。",
                       "{file} keeps only the balance left after each payment ('{col}'), not the amount paid; each payment was taken as the drop in balance from the row before ({n} loans), and each loan's first payment as the installment in the loan list (or, where it gives none, as the loan's usual drop). Please confirm."),
+ "loan_grid": ("{file} 每一列是一笔贷款（表头是贷款编号），每一行是一天；每个填了数的格子按一笔收款读（{k} 笔，{n} 笔贷款）。请确认。",
+              "{file} has one column per loan (the loan number as the header) and one row per day; each filled cell was read as one payment ({k} payments, {n} loans). Please confirm."),
  "neg_flipped": ("收款金额「{col}」几乎全是负数（{n} 行），看起来是按「从贷款账户出去」记的符号，已按正数读成收款。请确认。",
                  "The amounts in '{col}' are nearly all negative ({n} rows), as a ledger that signs money leaving the loan account writes them; they were read as payments. Please confirm."),
  "rate_is_amount": ("「{col}」里写的是钱数，不是利率：它随放款金额变大，约占放款额的 {r}%。已按整笔贷款的利息金额读，再按期限换算成年利率。请确认。",
@@ -567,6 +569,7 @@ M_ID = {
  "term_vals": "satuan yang tertulis di nilai tenor, misalnya '{ex}'",
  "bad_orig_dates": "{n} pinjaman punya tanggal pencairan yang tidak mungkin benar (misalnya {ex}: setelah hari ini atau sebelum 1990, kemungkinan salah ketik); tidak dipakai. Mohon perbaiki lalu jalankan lagi.",
  "paid_from_balance": "{file} hanya mencatat saldo setelah tiap pembayaran ('{col}'), bukan nominal yang dibayar; tiap pembayaran dihitung dari turunnya saldo dibanding baris sebelumnya ({n} pinjaman), dan pembayaran pertama tiap pinjaman dari cicilan di daftar pinjaman (atau, bila tidak ada, dari penurunan biasanya). Mohon konfirmasi.",
+ "loan_grid": "{file} punya satu kolom per pinjaman (nomor pinjaman sebagai judul kolom) dan satu baris per hari; tiap sel yang terisi dibaca sebagai satu pembayaran ({k} pembayaran, {n} pinjaman). Mohon konfirmasi.",
  "neg_flipped": "Nominal di '{col}' hampir semuanya negatif ({n} baris), seperti buku besar yang memberi tanda minus pada uang yang keluar dari akun pinjaman; dibaca sebagai pembayaran. Mohon konfirmasi.",
  "rate_is_amount": "'{col}' berisi jumlah uang, bukan suku bunga: nilainya naik mengikuti nominal pinjaman, sekitar {r}% darinya. Dibaca sebagai bunga untuk seluruh pinjaman lalu diubah menjadi bunga per tahun sesuai jangka waktunya. Mohon konfirmasi.",
  "rate_plaus": "Nilai bunga tidak mencantumkan satuan dan tidak ada jadwal untuk mengeceknya; dinilai sebagai {unit} dari besarnya (median {med:g}). Mohon konfirmasi.",
@@ -1667,6 +1670,39 @@ def day_grid(df, sdate):
     amt = parse_numbers(out["paid_amount"])[0]
     out = out[amt.fillna(0) != 0].reset_index(drop=True)
     return out, len(out)
+
+def loan_grid(df):
+    """Collections kept with one column per loan (the loan number as the header) and one row per day, the amount collected
+    in the cell. Returns (long frame with loan_id / payment_date / paid_amount, n payments, n loans) or None."""
+    cols = [str(c).strip() for c in df.columns]
+    body = [c for c in cols if not DAY_TOTAL_RE.match(c)]
+    def idish(h):
+        m = re.match(r"[A-Za-z]+", h)
+        return bool(m) and " " not in h and len(re.findall(r"\d", h)) >= 3 and pd.isna(parse_dates(pd.Series([h]))[0].iat[0])
+    pre = pd.Series([re.match(r"[A-Za-z]+", h).group(0).upper() for h in body if idish(h)])
+    if len(pre) < 5:
+        return None
+    top = pre.value_counts().index[0]
+    idc = [h for h in body if idish(h) and re.match(r"[A-Za-z]+", h).group(0).upper() == top]
+    rest = [h for h in body if h not in idc]
+    if len(idc) < 5 or len(idc) < 0.8 * (len(body) - 1) or not rest:
+        return None
+    cell = df.astype(str).apply(lambda x: x.str.strip())
+    cell.columns = cols
+    dcs = [h for h in rest if (cell[h] != "").any() and parse_dates(cell.loc[cell[h] != "", h])[0].notna().mean() >= 0.9]
+    if len(dcs) != 1:
+        return None
+    filled = cell[idc].values[(cell[idc] != "").values]
+    if len(filled) == 0 or parse_numbers(pd.Series(filled[:2000]))[0].notna().mean() < 0.9:
+        return None
+    dc = dcs[0]
+    rows = cell[dc].ne("") & ~cell[dc].str.match(DAY_TOTAL_RE)
+    long = cell.loc[rows, [dc] + idc].melt(id_vars=[dc], var_name="loan_id", value_name="paid_amount").rename(columns={dc: "payment_date"})
+    long = long[long["paid_amount"] != ""]
+    long = long[parse_numbers(long["paid_amount"])[0].fillna(0) != 0].reset_index(drop=True)
+    if long.empty:
+        return None
+    return long[["loan_id", "payment_date", "paid_amount"]], len(long), long["loan_id"].nunique()
 
 def rate_as_amount(lo):
     """An "interest rate" column that holds money: the interest for the whole loan (it grows with the amount lent, a steady
@@ -3385,6 +3421,20 @@ def main(argv=None):
             t["day_grid"] = True
             grid_n += k_; grid_files.append(t["name"])
             grid_months += list(pd.to_datetime(t["df"]["payment_date"]).agg(["min", "max"])) if len(t["df"]) else []
+    # collections with one column per loan (loan numbers across the top, a row per day)
+    lg_ = {}
+    for t in tables:
+        if t.get("day_grid"):
+            continue
+        g_ = loan_grid(t["df"])
+        if g_ is not None:
+            t["df"], k_, n_ = g_
+            t["day_grid"] = True
+            e_ = lg_.setdefault(t["name"].split(":")[0], [[], 0, set()])
+            e_[0].append(t["name"]); e_[1] += k_; e_[2] |= set(t["df"]["loan_id"])
+    for wb_, (names_, k_, ids_) in lg_.items():
+        f_ = tables_label(names_, L)
+        add("confirm", "loan_grid", file=f_, k=f"{k_:,}", n=f"{len(ids_):,}")
     if no_month:
         for t in no_month:
             add("must", "day_grid_no_month", file=t["name"])
