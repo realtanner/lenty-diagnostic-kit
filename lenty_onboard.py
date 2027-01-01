@@ -94,6 +94,8 @@ M = {
  "no_orig_date": ("贷款清单有 {n} 笔没有放款日期（「{col}」为空）{vals}，看起来是没有放款的申请（待审批、被拒、撤回），已排除。如果它们其实放了款，请补上放款日期。",
                   "{n} rows in the loan list have no disbursement date ('{col}' is blank){vals}; they look like applications that were never disbursed (pending, rejected or withdrawn) and were left out. If they were disbursed, please add the date."),
  "no_orig_vals": ("，状态多为{vals}", ", mostly with status {vals}"),
+ "reversed_pay": ("{file} 里有 {n} 期有冲正（负数金额，多半是退票或撤销的还款）：正负相抵后再看有没有还够，按最后一次还够的那天算还清。",
+                  "{file} has {n} installments with a reversal (a negative amount, usually a bounced or cancelled payment): the amounts were netted, and the installment counts as paid on the day it was last fully covered."),
  "asof_how_rp": ("取还款表里最晚的还款日期", "the repayment file's latest payment date"),
  "cutoff_mismatch": ("两份表的截止日不一样：还款表最晚的还款在 {rp}，放款表最晚的放款在 {lo}，看起来还款表导出得更早。为了不把还没记进还款表的还款当成逾期，数据截止日取 {rp}，月度表做到 {e}；{rp} 之后放款的 {n} 笔贷款没有算进去。如果还款表其实就是最新的，请告诉我们准确的截止日（--as-of）。",
                      "The two files end on different dates: the latest payment in the repayment file is on {rp}, the latest disbursement in the loan list on {lo}, so the repayment file looks older. So that payments not yet in it are not read as missed, the data date is taken as {rp} and the monthly table runs to {e}; the {n} loans disbursed after {rp} were left out. If the repayment file is in fact up to date, please give the exact data date (--as-of)."),
@@ -358,6 +360,7 @@ M_ID = {
  "orphan_rep": "{n} pinjaman di file angsuran tidak ada di file pinjaman; diabaikan.",
  "no_orig_date": "{n} baris di daftar pinjaman tidak punya tanggal pencairan ('{col}' kosong){vals}; tampaknya ini pengajuan yang tidak pernah dicairkan (menunggu persetujuan, ditolak atau dibatalkan) dan tidak dihitung. Jika sebenarnya sudah dicairkan, mohon lengkapi tanggalnya.",
  "no_orig_vals": ", sebagian besar berstatus {vals}",
+ "reversed_pay": "{file} berisi {n} angsuran dengan pembatalan (nilai negatif, biasanya pembayaran yang ditolak atau dibatalkan): nilainya dijumlahkan bersih, dan angsuran dihitung lunas pada hari terakhir jumlahnya menutupi tagihan.",
  "asof_how_rp": "tanggal pembayaran terakhir di file angsuran",
  "cutoff_mismatch": "Kedua file berakhir pada tanggal yang berbeda: pembayaran terakhir di file angsuran pada {rp}, pencairan terakhir di daftar pinjaman pada {lo}, jadi file angsuran tampaknya diekspor lebih awal. Agar pembayaran yang belum tercatat tidak terbaca sebagai tunggakan, tanggal data diambil {rp} dan tabel bulanan sampai {e}; {n} pinjaman yang dicairkan setelah {rp} tidak dihitung. Jika file angsuran sebenarnya sudah terbaru, mohon berikan tanggal data yang tepat (--as-of).",
  "wo_register": "{file} adalah daftar hapus buku: tanggal dan nilai hapus buku {n} pinjaman dipasangkan ke daftar pinjaman{out}.",
@@ -3538,7 +3541,9 @@ def main(argv=None):
             d_ = rp[rp.duplicated(k_, keep=False)]
             same_due = d_.groupby(k_)[["due_principal", "due_interest"]].nunique().le(1).all(axis=1)
             many_dates = d_.groupby(k_)["payment_date"].nunique().ge(2)
-            ok_keys = same_due & many_dates
+            paid_d = d_["_tot"] if paid_from == "amount" else (d_["_pp"] + d_["_pi"] if "_pp" in d_ else pd.Series(0.0, index=d_.index))
+            reversed_ = (paid_d < 0).groupby([d_[c] for c in k_]).any()     # a payment reversed (bounced, cancelled) and maybe paid again
+            ok_keys = same_due & (many_dates | reversed_)
             if paid_from != "status" and ok_keys.any() and ok_keys.mean() >= 0.8:
                 rp["_row"] = np.arange(len(rp))
                 gk = rp.set_index(k_).index.isin(ok_keys[ok_keys].index)
@@ -3546,7 +3551,12 @@ def main(argv=None):
                 due_tot = many["due_principal"] + many["due_interest"]
                 paid_ = many["_tot"] if paid_from == "amount" else many["_pp"] + many["_pi"]
                 cum = paid_.groupby([many[c] for c in k_]).cumsum()
-                reach = many.loc[cum >= 0.99 * due_tot - 1].groupby(k_)["payment_date"].min()
+                # paid on the day the parts reach what was due and stay there (a reversal after it reopens the installment)
+                ok_ = cum >= 0.99 * due_tot - 1
+                grp_ = [many[c] for c in k_]
+                last_ok = ok_.groupby(grp_).transform("last")
+                run_start = ok_ & ~ok_.groupby(grp_).shift(1, fill_value=False)
+                reach = many.loc[run_start & last_ok].groupby(k_)["payment_date"].max()
                 agg = many.groupby(k_, as_index=False).agg(due_date=("due_date", "first"), due_principal=("due_principal", "first"),
                                                           due_interest=("due_interest", "first"), payment_date=("payment_date", "max"),
                                                           _row=("_row", "first"),
@@ -3555,7 +3565,14 @@ def main(argv=None):
                 agg["payment_date"] = pd.to_datetime(agg["payment_date"])
                 split_pay = int(len(many) - len(agg))
                 rp = pd.concat([one, agg], ignore_index=True).sort_values("_row").reset_index(drop=True)
-                add("fyi", "split_pay", file=R, n=f"{len(agg):,}", rows=f"{len(many):,}")
+                rk_ = set(reversed_[reversed_].index) & set(ok_keys[ok_keys].index)
+                n_rev = len(rk_)
+                many_key = pd.MultiIndex.from_frame(many[k_])
+                n_rows_split = int((~many_key.isin(list(rk_))).sum()) if rk_ else len(many)
+                if len(agg) - n_rev:
+                    add("fyi", "split_pay", file=R, n=f"{len(agg) - n_rev:,}", rows=f"{n_rows_split:,}")
+                if n_rev:
+                    add("fyi", "reversed_pay", file=R, n=f"{n_rev:,}")
         if paid_from == "amount":
             tot = rp["_tot"] if "_tot" in rp else nums(R, "paid_amount", 0.0) * a.amount_scale
             pint = (rp["_pi"] if "_pi" in rp else nums(R, "paid_interest", 0.0) * a.amount_scale) if has(R, "paid_interest") else np.minimum(tot, rp["due_interest"])
