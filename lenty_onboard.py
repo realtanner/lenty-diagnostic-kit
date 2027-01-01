@@ -1552,9 +1552,18 @@ ID_NORMS = [
 ]
 
 ID_HOW = {"zh": {"case and punctuation": "大小写和标点", "leading zeros": "前面补的 0", "prefix letters and leading zeros": "前缀字母和前面补的 0",
-                 "the number at the end only": "只写了末尾的流水号"},
+                 "the number at the end only": "只写了末尾的流水号", "other text next to the loan number": "贷款编号旁边还写了姓名等别的字"},
           "id": {"case and punctuation": "huruf besar-kecil dan tanda baca", "leading zeros": "angka 0 di depan",
-                 "prefix letters and leading zeros": "huruf awalan dan angka 0 di depan", "the number at the end only": "hanya nomor urut di bagian akhir"}}
+                 "prefix letters and leading zeros": "huruf awalan dan angka 0 di depan", "the number at the end only": "hanya nomor urut di bagian akhir",
+                 "other text next to the loan number": "ada teks lain di samping nomor pinjaman (misalnya nama)"}}
+
+def mask_words(x):
+    """A loan number shown as an example: words written beside the number (a borrower's name) become "…"."""
+    toks = str(x).split()
+    if len(toks) < 2 or not any(re.search(r"\d", t) for t in toks):
+        return str(x)
+    out = [("…" if re.fullmatch(r"[^\W\d_][^\W\d]*[.,]?", t) and len(t) >= 3 else t) for t in toks]
+    return re.sub(r"(…\s*)+…", "…", " ".join(out))
 
 def align_ids(loan_ids, other):
     """Loan IDs written differently in two files (LN000123 vs 123, 00123 vs 123, l-123 vs L123): returns
@@ -4517,8 +4526,13 @@ def main(argv=None):
             mp_, how_ = align_ids(lo["loan_id"], frame["loan_id"])
             if mp_:
                 frame["loan_id"] = frame["loan_id"].map(lambda x: mp_.get(x, x))
+                k_, v_ = next(iter(mp_.items()))
+                r_ = k_.replace(v_, "", 1) if v_ in k_ else ""
+                if re.search(r"[^\W\d_]{2}", r_):   # words around the loan number (a borrower's name): not copied into the report
+                    k_ = (v_ + " …") if k_.startswith(v_) else ("… " + v_) if k_.endswith(v_) else ("… " + v_ + " …")
+                    how_ = "other text next to the loan number"
                 add("confirm", "ids_aligned", file=nm, n=f"{len(mp_):,}", how=ID_HOW.get(L, {}).get(how_, how_),
-                    ex=f"{next(iter(mp_))} → {mp_[next(iter(mp_))]}")
+                    ex=f"{k_} → {v_}")
     if level == "full":
         # ---- a restructured / rescheduled loan booked under a new number that names the old one: counted with the old loan
         # (its vintage and amount; the new installments follow on), not as a new disbursement. The old loan's installments
@@ -4571,7 +4585,7 @@ def main(argv=None):
         got = lo["loan_id"].isin(set(frame.loc[~orphan, "loan_id"])).mean() if len(lo) else 1.0
         if n_all and n_o / n_all >= 0.5 and got < 0.5:
             ex_o = frame.loc[orphan, "loan_id"].iloc[0]
-            add("must", "ids_nomatch", file=nm, n=f"{n_o:,}", m=f"{n_all:,}", ex=ex_o, exl=lo["loan_id"].iloc[0])
+            add("must", "ids_nomatch", file=nm, n=f"{n_o:,}", m=f"{n_all:,}", ex=mask_words(ex_o), exl=mask_words(lo["loan_id"].iloc[0]))
         elif n_o >= 20 and n_o >= 0.2 * (lo["loan_id"].nunique() + n_o):
             # many loans with repayments are missing from the loan list: often a list of open loans only, which leaves the
             # paid-off loans out and makes every rate too high
