@@ -2,7 +2,7 @@
 
 What changed in each version of the Lenty self-serve diagnostic kit. Each version is a git tag and a GitHub release with the same notes. To check that your copy matches a version, see "Version and checksums" in the README.
 
-## v0.1.9 (unreleased)
+## v0.1.9 (2027-01-02)
 
 - Vintage triangle of balances (one row per disbursement month with the amount disbursed, then the 30+ or 90+ balance at each month on book, with "DPD30+" or "DPD90+" in the sheet or file name): each cell is divided by the amount disbursed that month. Amounts with thousands separators ("4.296.403") and months written as "06/2025" are read. Before, only triangles of rates were read.
 - Big books use less than half the memory: the monthly table is written and read in slices and no longer copied for the first look. A 500,000-loan sample book (700,000 schedule rows) now peaks at about 3.2 GB instead of 7.4 GB and runs in about 95 seconds, with the same results; the report step peaks at about 2.4 GB.
